@@ -96,7 +96,7 @@ The public API is available from `clean_code.domain`:
 - Every line in one order must use the same currency.
 - Quantities must be positive integers; booleans are not accepted.
 - Prices use finite, non-negative `Decimal` values. Binary floating-point values are rejected.
-- Currency values are normalized to uppercase three-letter codes. This format check does not verify membership in the ISO 4217 registry.
+- Product currency values are normalized to uppercase three-letter codes; order-line snapshots require that canonical form. This format check does not verify membership in the ISO 4217 registry.
 - An empty order has no currency and a total of `Decimal("0")`.
 
 `Manufacturer`, `Product`, and `OrderLine` are frozen Pydantic models. `Order` is a
