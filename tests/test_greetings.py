@@ -14,9 +14,7 @@ from clean_code import create_greeting
         ("Łukasz", "Hello, Łukasz!"),
     ],
 )
-def test_create_greeting_returns_normalized_greeting(
-    name: str, expected: str
-) -> None:
+def test_create_greeting_returns_normalized_greeting(name: str, expected: str) -> None:
     assert create_greeting(name) == expected
 
 
