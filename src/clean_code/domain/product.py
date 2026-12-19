@@ -6,7 +6,6 @@
     currency: str = field(compare=False)
 
     def __post_init__(self) -> None:
-        """Validate and normalize product identity and commercial data."""
         if not isinstance(self.product_id, str):
             raise TypeError("product_id must be a string")
         if not isinstance(self.name, str):
