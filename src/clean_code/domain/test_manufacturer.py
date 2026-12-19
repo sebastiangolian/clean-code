@@ -40,12 +40,16 @@ def test_manufacturer_rejects_non_string_fields(
 ) -> None:
     with pytest.raises(ValidationError):
         Manufacturer(cast(Any, manufacturer_id), cast(Any, name))
+
+
 def test_manufacturer_identity_is_based_on_identifier() -> None:
     first = Manufacturer("acme", "Acme Ltd.")
     renamed = Manufacturer("acme", "Acme Incorporated")
 
     assert first == renamed
     assert hash(first) == hash(renamed)
+
+
 def test_manufacturer_is_immutable() -> None:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
 
@@ -67,6 +71,8 @@ def test_manufacturer_rejects_missing_or_extra_fields(
 ) -> None:
     with pytest.raises(ValidationError):
         Manufacturer.model_validate(payload)
+
+
 def test_manufacturer_model_dump_round_trip() -> None:
     manufacturer = Manufacturer(" acme ", " Acme Ltd. ")
 
