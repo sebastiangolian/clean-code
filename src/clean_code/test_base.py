@@ -40,3 +40,17 @@ def test_mutable_domain_model_validates_assignment() -> None:
 def test_mutable_domain_model_forbids_extra_fields() -> None:
     with pytest.raises(ValidationError, match="extra_forbidden"):
         MutableExample(value="value", unexpected=True)
+
+
+def test_domain_model_rejects_missing_fields() -> None:
+    with pytest.raises(ValidationError):
+        FrozenExample.model_validate({})
+
+
+def test_domain_model_rejects_invalid_assignment_without_changing_value() -> None:
+    model = MutableExample(value="initial")
+
+    with pytest.raises(ValidationError):
+        model.value = 123  # type: ignore[assignment]
+
+    assert model.value == "initial"
