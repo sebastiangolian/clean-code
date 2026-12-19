@@ -43,7 +43,12 @@ class OrderLine:
             raise TypeError("unit_price must be a Decimal")
         if not self.unit_price.is_finite() or self.unit_price < 0:
             raise ValueError("unit_price must be a finite, non-negative amount")
-        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha() or not self.currency.isupper():
+        if (
+            len(self.currency) != 3
+            or not self.currency.isascii()
+            or not self.currency.isalpha()
+            or not self.currency.isupper()
+        ):
             raise ValueError("currency must be a normalized three-letter code")
 
     @classmethod
