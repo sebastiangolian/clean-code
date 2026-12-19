@@ -170,15 +170,21 @@ def test_cannot_submit_empty_order() -> None:
     assert order.status is OrderStatus.DRAFT
 
 
+def _assert_order_status(order: Order, expected: OrderStatus) -> None:
+    assert order.status is expected, (
+        f"expected order status {expected.value!r}, got {order.status.value!r}"
+    )
+
+
 def test_submit_and_approve_follow_valid_lifecycle(product: Product) -> None:
     order = Order("order-1")
     order.add_product(product)
 
     order.submit()
-    assert order.status is OrderStatus.SUBMITTED
+    _assert_order_status(order, OrderStatus.SUBMITTED)
 
     order.approve()
-    assert order.status is OrderStatus.APPROVED
+    _assert_order_status(order, OrderStatus.APPROVED)
 
 
 def test_draft_order_can_be_cancelled() -> None:
