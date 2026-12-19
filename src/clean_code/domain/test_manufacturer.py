@@ -70,7 +70,9 @@ def test_manufacturer_is_immutable() -> None:
         {"manufacturer_id": "acme", "name": "Acme", "region": "EU"},
     ],
 )
-def test_manufacturer_rejects_missing_or_extra_fields(payload: dict[str, object]) -> None:
+def test_manufacturer_rejects_missing_or_extra_fields(
+    payload: dict[str, object],
+) -> None:
     with pytest.raises(ValidationError):
         Manufacturer.model_validate(payload)
 
