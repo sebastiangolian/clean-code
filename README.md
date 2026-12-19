@@ -31,26 +31,26 @@ Pydantic is a runtime dependency. pytest, Ruff, and mypy are development depende
 │       │   ├── __init__.py
 │       │   ├── types.py
 │       │   ├── manufacturer.py
-│       │   ├── test_manufacturer.py
+│       │   ├── manufacturer_test.py
 │       │   ├── product.py
-│       │   ├── test_product.py
+│       │   ├── product_test.py
 │       │   ├── order_line.py
-│       │   ├── test_order_line.py
+│       │   ├── order_line_test.py
 │       │   ├── order_status.py
 │       │   ├── order.py
-│       │   └── test_order.py
+│       │   └── order_test.py
 │       └── validation/
 │           ├── __init__.py
 │           ├── models.py
-│           ├── test_models.py
+│           ├── models_test.py
 │           ├── mapping.py
-│           └── test_mapping.py
+│           └── mapping_test.py
 ├── Makefile
 ├── pyproject.toml
 └── README.md
 ```
 
-Tests use the `test_*.py` naming convention and live next to the source modules
+Tests use the `*_test.py` naming convention and live next to the source modules
 they exercise. Pytest discovers them under `src/clean_code`. The domain has no
 infrastructure dependencies such as databases, web frameworks, or message brokers.
 
@@ -300,7 +300,7 @@ make check      # everything the CI runs
 make format     # apply Ruff fixes and formatting
 ```
 
-Pytest discovers colocated `test_*.py` modules below `src/clean_code`.
+Pytest discovers colocated `*_test.py` modules below `src/clean_code`.
 Ruff linting, formatting validation, and strict mypy checking cover that same
 source-and-test tree. The formatter check is non-mutating.
 

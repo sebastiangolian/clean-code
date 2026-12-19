@@ -221,23 +221,23 @@ src/clean_code/
 │   ├── __init__.py
 │   ├── types.py
 │   ├── manufacturer.py
-│   ├── test_manufacturer.py
+│   ├── manufacturer_test.py
 │   ├── product.py
-│   ├── test_product.py
+│   ├── product_test.py
 │   ├── order_line.py
-│   ├── test_order_line.py
+│   ├── order_line_test.py
 │   ├── order_status.py
 │   ├── order.py
-│   └── test_order.py
+│   └── order_test.py
 └── validation/
     ├── __init__.py
     ├── models.py
-    ├── test_models.py
+    ├── models_test.py
     ├── mapping.py
-    └── test_mapping.py
+    └── mapping_test.py
 ```
 
-Tests follow the `test_*.py` convention and are colocated with the modules they
+Tests follow the `*_test.py` convention and are colocated with the modules they
 exercise. Pytest is configured to discover tests under `src/clean_code`; Ruff and
 strict mypy checks target the same tree. Run the checks from the repository root:
 

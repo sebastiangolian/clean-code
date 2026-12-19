@@ -31,7 +31,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["src/clean_code"]
-python_files = ["test_*.py"]
+python_files = ["*_test.py"]
 addopts = "-ra"
 
 [tool.ruff]
