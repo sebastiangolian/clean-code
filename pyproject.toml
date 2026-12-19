@@ -30,7 +30,8 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["src"]
+testpaths = ["src/clean_code"]
+python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.ruff]
@@ -42,4 +43,4 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["src"]
+files = ["src/clean_code"]
