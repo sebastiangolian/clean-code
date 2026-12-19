@@ -46,7 +46,10 @@ def test_product_mapping_is_bidirectional(product: Product) -> None:
     assert request == ProductInput(
         product_id="widget",
         name="Widget",
-        manufacturer={"manufacturer_id": "acme", "name": "Acme Ltd."},
+        manufacturer=ManufacturerInput(
+            manufacturer_id="acme",
+            name="Acme Ltd.",
+        ),
         unit_price=Decimal("2.50"),
         currency="USD",
     )
@@ -84,15 +87,15 @@ def test_order_mapping_preserves_lines_and_total(product: Product) -> None:
     assert request == OrderInput(
         order_id="order-1",
         lines=[
-            {
-                "product_id": "widget",
-                "product_name": "Widget",
-                "manufacturer_id": "acme",
-                "manufacturer_name": "Acme Ltd.",
-                "quantity": 3,
-                "unit_price": Decimal("2.50"),
-                "currency": "USD",
-            }
+            OrderLineInput(
+                product_id="widget",
+                product_name="Widget",
+                manufacturer_id="acme",
+                manufacturer_name="Acme Ltd.",
+                quantity=3,
+                unit_price=Decimal("2.50"),
+                currency="USD",
+            )
         ],
     )
     assert restored.order_id == order.order_id
@@ -113,24 +116,24 @@ def test_order_mapping_delegates_mixed_currency_rule_to_domain() -> None:
     request = OrderInput(
         order_id="order-1",
         lines=[
-            {
-                "product_id": "widget",
-                "product_name": "Widget",
-                "manufacturer_id": "acme",
-                "manufacturer_name": "Acme",
-                "quantity": 1,
-                "unit_price": "1.00",
-                "currency": "USD",
-            },
-            {
-                "product_id": "gadget",
-                "product_name": "Gadget",
-                "manufacturer_id": "acme",
-                "manufacturer_name": "Acme",
-                "quantity": 1,
-                "unit_price": "1.00",
-                "currency": "EUR",
-            },
+            OrderLineInput(
+                product_id="widget",
+                product_name="Widget",
+                manufacturer_id="acme",
+                manufacturer_name="Acme",
+                quantity=1,
+                unit_price=Decimal("1.00"),
+                currency="USD",
+            ),
+            OrderLineInput(
+                product_id="gadget",
+                product_name="Gadget",
+                manufacturer_id="acme",
+                manufacturer_name="Acme",
+                quantity=1,
+                unit_price=Decimal("1.00"),
+                currency="EUR",
+            ),
         ],
     )
 
@@ -142,24 +145,24 @@ def test_order_mapping_delegates_conflicting_snapshot_rule_to_domain() -> None:
     request = OrderInput(
         order_id="order-1",
         lines=[
-            {
-                "product_id": "widget",
-                "product_name": "Widget",
-                "manufacturer_id": "acme",
-                "manufacturer_name": "Acme",
-                "quantity": 1,
-                "unit_price": "1.00",
-                "currency": "USD",
-            },
-            {
-                "product_id": "widget",
-                "product_name": "Renamed widget",
-                "manufacturer_id": "acme",
-                "manufacturer_name": "Acme",
-                "quantity": 1,
-                "unit_price": "1.00",
-                "currency": "USD",
-            },
+            OrderLineInput(
+                product_id="widget",
+                product_name="Widget",
+                manufacturer_id="acme",
+                manufacturer_name="Acme",
+                quantity=1,
+                unit_price=Decimal("1.00"),
+                currency="USD",
+            ),
+            OrderLineInput(
+                product_id="widget",
+                product_name="Renamed widget",
+                manufacturer_id="acme",
+                manufacturer_name="Acme",
+                quantity=1,
+                unit_price=Decimal("1.00"),
+                currency="USD",
+            ),
         ],
     )
 
