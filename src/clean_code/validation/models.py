@@ -19,18 +19,15 @@ NonEmptyString = Annotated[
     ),
 ]
 
-
 def normalize_currency(value: object) -> str:
     if not isinstance(value, str):
         raise ValueError("currency must be a string")
     return value.strip().upper()
 
-
 def reject_binary_float(value: object) -> object:
     if isinstance(value, (float, bool)):
         raise ValueError("amount must be supplied as a decimal or integer value")
     return value
-
 
 CurrencyCode = Annotated[
     StrictStr,
@@ -51,7 +48,6 @@ PositiveQuantity = Annotated[
     Field(gt=0, description="Positive whole-number quantity."),
 ]
 
-
 class InputModel(BaseModel):
 
     model_config = ConfigDict(
@@ -60,14 +56,12 @@ class InputModel(BaseModel):
         validate_default=True,
     )
 
-
 class ManufacturerInput(InputModel):
 
     manufacturer_id: NonEmptyString = Field(
         description="Stable manufacturer identifier."
     )
     name: NonEmptyString = Field(description="Non-empty manufacturer name.")
-
 
 class ProductInput(InputModel):
 
@@ -79,7 +73,6 @@ class ProductInput(InputModel):
     unit_price: NonNegativeAmount
     currency: CurrencyCode
 
-
 class OrderLineInput(InputModel):
 
     product_id: NonEmptyString
@@ -89,7 +82,6 @@ class OrderLineInput(InputModel):
     quantity: PositiveQuantity
     unit_price: NonNegativeAmount
     currency: CurrencyCode
-
 
 class OrderInput(InputModel):
 
