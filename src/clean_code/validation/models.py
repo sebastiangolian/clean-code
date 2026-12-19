@@ -18,7 +18,10 @@ from pydantic import (
 
 NonEmptyString = Annotated[
     StrictStr,
-    Field(min_length=1, description="Required text; surrounding whitespace is removed."),
+    Field(
+        min_length=1,
+        description="Required text; surrounding whitespace is removed.",
+    ),
 ]
 
 
@@ -69,7 +72,9 @@ class InputModel(BaseModel):
 class ManufacturerInput(InputModel):
     """Manufacturer identity and required display name."""
 
-    manufacturer_id: NonEmptyString = Field(description="Stable manufacturer identifier.")
+    manufacturer_id: NonEmptyString = Field(
+        description="Stable manufacturer identifier."
+    )
     name: NonEmptyString = Field(description="Non-empty manufacturer name.")
 
 
