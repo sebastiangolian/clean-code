@@ -1,6 +1,6 @@
 from pydantic import InstanceOf
 
-from clean_code.base import Entity
+from clean_code.base import DomainModel, Entity
 from clean_code.domain.manufacturer import Manufacturer
 from clean_code.domain.types import (
     CurrencyCode,
@@ -9,7 +9,7 @@ from clean_code.domain.types import (
 )
 
 
-class Product(Entity):
+class Product(Entity, DomainModel):
     product_id: NonEmptyText
     name: NonEmptyText
     manufacturer: InstanceOf[Manufacturer]

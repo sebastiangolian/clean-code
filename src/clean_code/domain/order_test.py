@@ -432,3 +432,13 @@ def test_order_can_add_another_currency_after_all_lines_are_removed(
 def test_order_identifier_is_validated_when_constructed_from_mapping() -> None:
     with pytest.raises(ValidationError):
         Order.model_validate({"order_id": " ", "unexpected": True})
+
+
+def test_order_identity_is_based_on_order_id(product: Product) -> None:
+    order = Order(order_id="order-1")
+    order.add_product(product)
+    same_order = Order(order_id="order-1")
+
+    assert order == same_order
+    assert hash(order) == hash(same_order)
+    assert order != Order(order_id="order-2")

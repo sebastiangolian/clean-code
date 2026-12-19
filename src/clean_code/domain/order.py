@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import Field, PrivateAttr, TypeAdapter
 
-from clean_code.base import MutableDomainModel
+from clean_code.base import Entity, MutableDomainModel
 from clean_code.domain.order_line import OrderLine
 from clean_code.domain.order_status import OrderStatus
 from clean_code.domain.product import Product
@@ -16,11 +16,14 @@ class InvalidOrderStateError(ValueError):
     pass
 
 
-class Order(MutableDomainModel):
+class Order(Entity, MutableDomainModel):
     order_id: Annotated[NonEmptyText, Field(frozen=True)]
 
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
     _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
+
+    def _identity(self) -> object:
+        return self.order_id
 
     @property
     def status(self) -> OrderStatus:

@@ -13,11 +13,14 @@ authors = [
     { name = "Sebastian Golian" },
 ]
 dependencies = [
+    "fastapi>=0.168",
     "pydantic>=2.14,<3",
+    "uvicorn>=0.58",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "httpx2>=2.18",
     "mypy>=1.15",
     "pytest>=8.3",
     "ruff>=0.11",

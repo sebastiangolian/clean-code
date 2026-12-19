@@ -1,8 +1,8 @@
-from clean_code.base import Entity
+from clean_code.base import DomainModel, Entity
 from clean_code.domain.types import NonEmptyText
 
 
-class Manufacturer(Entity):
+class Manufacturer(Entity, DomainModel):
     manufacturer_id: NonEmptyText
     name: NonEmptyText
 

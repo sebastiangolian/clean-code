@@ -8,9 +8,23 @@ in both domain and input models. Domain methods remain responsible for business
 invariants and state transitions.
 
 The `clean_code.validation` package defines application-facing request contracts
-and explicit conversions. It is not a second implementation of domain validation:
+with explicit conversions to and from the domain. It is not a second implementation of domain validation:
 shared annotated field types are reused where their semantics match, and mapping
 remains only where input and domain responsibilities differ.
+
+Outer layers depend on inner ones, never the reverse:
+
+```text
+api ────────────> application ──> domain
+ └──> validation ───────────────> domain
+infrastructure ──> application (implements its repository protocols)
+```
+
+`clean_code.application` declares repository `Protocol`s and implements use cases
+by loading aggregates, calling domain methods, and saving the result.
+`clean_code.infrastructure` provides in-memory implementations of those protocols.
+`clean_code.api` exposes the use cases over HTTP; it maps application and domain
+errors to status codes and contains no business rules.
 
 ## Shared Pydantic model configuration
 
@@ -28,10 +42,15 @@ Pydantic generates, and support Pydantic APIs such as `model_validate()` and
 `frozen=False`; it is used for intentionally mutable input contracts. The domain
 aggregate does not expose mutable state through public model fields.
 
-`Entity` extends `DomainModel` for immutable entities whose identity is a stable
-identifier. Subclasses implement the abstract `_identity()` method; `Entity` uses
-it for `__eq__` and `__hash__`, so two instances of the same entity type with the
-same identifier are equal even when their descriptive fields differ.
+`Entity` is a mixin for entities whose identity is a stable identifier. It does
+not choose mutability, so it is combined with either base:
+`class Product(Entity, DomainModel)` or `class Order(Entity, MutableDomainModel)`.
+Subclasses implement the abstract `_identity()` method; `Entity` uses it for
+`__eq__` and `__hash__`, so two instances of the same entity type with the same
+identifier are equal even when their other fields or internal state differ.
+`Entity` must precede the Pydantic base in the class bases so that its equality
+wins over Pydantic's field-by-field comparison; the reverse order raises
+`TypeError` at class definition.
 
 Shared aliases in `clean_code.domain.types` define reusable constraints:
 non-empty strict strings, normalized non-empty identifiers, positive strict
@@ -150,16 +169,19 @@ nor assume that successful request validation makes every domain operation valid
 The domain remains the final authority and must reject an invalid operation
 independently.
 
-## Explicit mappings between boundary and domain
+## Explicit conversions between boundary and domain
 
-The conversion functions live in `clean_code.validation.mapping` and are re-exported
-from `clean_code.validation`. The `*_to_domain` functions create domain objects
-through their constructors. The reverse `*_from_domain` functions create validated
-input representations.
+Conversions are methods of the input contracts in `clean_code.validation.models`.
+`to_domain()` creates a domain object through its constructor, and the
+`from_domain()` class methods create validated input representations from domain
+objects. The methods live on the input contracts rather than on the domain models
+because the dependency points from `validation` to `domain`: domain models never
+import request contracts.
 
-For orders, `order_to_domain` reconstructs each product snapshot and passes it to
-`Order.add_product`. This intentionally reuses aggregate checks for currency
-consistency and conflicting snapshots instead of duplicating them in the mapper.
+For orders, `OrderInput.to_domain()` reconstructs each product snapshot with
+`OrderLineInput.to_product()` and passes it to `Order.add_product`. This
+intentionally reuses aggregate checks for currency consistency and conflicting
+snapshots instead of duplicating them in the input contract.
 `OrderInput` is an order-creation contract, not a complete serialization of order
 lifecycle state: converting an existing order to input preserves its ID and lines,
 but not its status. Mapping that input back creates a new draft.
@@ -169,7 +191,7 @@ but not its status. Mapping that input back creates a new draft.
 ```python
 from decimal import Decimal
 
-from clean_code.validation import ProductInput, product_to_domain
+from clean_code.validation import ProductInput
 
 payload = {
     "product_id": "widget-001",
@@ -180,26 +202,27 @@ payload = {
 }
 
 request = ProductInput.model_validate(payload)
-product = product_to_domain(request)
+product = request.to_domain()
 
 assert product.unit_price == Decimal("12.50")
 assert product.currency == "PLN"
 ```
 
 Invalid input raises Pydantic's `ValidationError`. A structurally valid request
-may still fail during mapping or a later domain operation if it conflicts with
+may still fail during conversion or a later domain operation if it conflicts with
 existing aggregate state or business invariants.
 
 ## SOLID / Clean Code decisions
 
 - **SRP:** manufacturer and product own their identity and validated data; order lines
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
-- **Entity identity:** `Manufacturer` and `Product` inherit from
-  `clean_code.base.Entity`, which defines equality and hashing once. Each entity
+- **Entity identity:** `Manufacturer`, `Product`, and `Order` use the
+  `clean_code.base.Entity` mixin, which defines equality and hashing once. Each entity
   implements only `_identity()`, returning its stable identifier, so descriptive and
   commercial fields do not redefine identity. Entities of different types are never
-  equal, even with the same identifier. Value objects such as `OrderLine` keep
-  Pydantic's field-by-field equality.
+  equal, even with the same identifier. `Order` is mutable, but its identifier is a
+  frozen field, so its hash stays stable while lines and status change. Value
+  objects such as `OrderLine` keep Pydantic's field-by-field equality.
 - **DIP / dependency direction:** domain rules depend on standard-library values
   and other domain models; Pydantic is the validation mechanism for domain fields,
   not an infrastructure integration.
@@ -217,6 +240,8 @@ existing aggregate state or business invariants.
 ```text
 src/clean_code/
 ├── __init__.py
+├── base.py
+├── base_test.py
 ├── domain/
 │   ├── __init__.py
 │   ├── types.py
@@ -229,12 +254,31 @@ src/clean_code/
 │   ├── order_status.py
 │   ├── order.py
 │   └── order_test.py
-└── validation/
+├── validation/
+│   ├── __init__.py
+│   ├── models.py
+│   └── models_test.py
+├── application/
+│   ├── __init__.py
+│   ├── errors.py
+│   ├── repositories.py
+│   ├── product_service.py
+│   ├── product_service_test.py
+│   ├── order_service.py
+│   └── order_service_test.py
+├── infrastructure/
+│   ├── __init__.py
+│   ├── in_memory.py
+│   └── in_memory_test.py
+└── api/
     ├── __init__.py
-    ├── models.py
-    ├── models_test.py
-    ├── mapping.py
-    └── mapping_test.py
+    ├── app.py
+    ├── error_handlers.py
+    ├── responses.py
+    ├── product_controller.py
+    ├── product_controller_test.py
+    ├── order_controller.py
+    └── order_controller_test.py
 ```
 
 Tests follow the `*_test.py` convention and are colocated with the modules they
