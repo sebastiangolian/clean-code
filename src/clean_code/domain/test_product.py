@@ -11,6 +11,7 @@ from clean_code.domain import Manufacturer, Product
 def manufacturer() -> Manufacturer:
     return Manufacturer("acme", "Acme Ltd.")
 
+
 def test_product_preserves_manufacturer_and_normalizes_fields(
     manufacturer: Manufacturer,
 ) -> None:
@@ -22,6 +23,7 @@ def test_product_preserves_manufacturer_and_normalizes_fields(
     assert product.unit_price == Decimal("12.50")
     assert product.currency == "USD"
 
+
 @pytest.mark.parametrize("product_id", ["", " ", "\n"])
 def test_product_rejects_empty_identifier(
     manufacturer: Manufacturer, product_id: str
@@ -29,23 +31,29 @@ def test_product_rejects_empty_identifier(
     with pytest.raises(ValueError, match="product_id"):
         Product(product_id, "Widget", manufacturer, Decimal("1"), "USD")
 
+
 @pytest.mark.parametrize("name", ["", " ", "\n"])
 def test_product_rejects_empty_name(manufacturer: Manufacturer, name: str) -> None:
     with pytest.raises(ValueError, match="name"):
         Product("widget", name, manufacturer, Decimal("1"), "USD")
 
+
 @pytest.mark.parametrize(
     "price", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity")]
 )
+
+
 def test_product_rejects_invalid_price(
     manufacturer: Manufacturer, price: Decimal
 ) -> None:
     with pytest.raises(ValueError, match="unit_price"):
         Product("widget", "Widget", manufacturer, price, "USD")
 
+
 def test_product_rejects_float_price(manufacturer: Manufacturer) -> None:
     with pytest.raises(TypeError, match="unit_price"):
         Product("widget", "Widget", manufacturer, cast(Any, 1.25), "USD")
+
 
 @pytest.mark.parametrize("currency", ["US", "USDD", "1SD", "PL€", ""])
 def test_product_rejects_invalid_currency(
@@ -54,9 +62,11 @@ def test_product_rejects_invalid_currency(
     with pytest.raises(ValueError, match="currency"):
         Product("widget", "Widget", manufacturer, Decimal("1"), currency)
 
+
 def test_product_requires_manufacturer_instance() -> None:
     with pytest.raises(TypeError, match="manufacturer"):
         Product("widget", "Widget", cast(Any, "Acme"), Decimal("1"), "USD")
+
 
 @pytest.mark.parametrize(
     ("product_id", "name", "price", "currency"),
@@ -67,6 +77,8 @@ def test_product_requires_manufacturer_instance() -> None:
         ("widget", "Widget", Decimal("1"), 123),
     ],
 )
+
+
 def test_product_rejects_invalid_field_types(
     manufacturer: Manufacturer,
     product_id: object,
@@ -83,6 +95,7 @@ def test_product_rejects_invalid_field_types(
             cast(Any, currency),
         )
 
+
 def test_product_identity_is_based_on_product_id(manufacturer: Manufacturer) -> None:
     other_manufacturer = Manufacturer("other", "Other Ltd.")
     first = Product("widget", "Widget", manufacturer, Decimal("2"), "USD")
@@ -92,6 +105,7 @@ def test_product_identity_is_based_on_product_id(manufacturer: Manufacturer) -> 
 
     assert first == changed
     assert hash(first) == hash(changed)
+
 
 def test_product_is_immutable(manufacturer: Manufacturer) -> None:
     product = Product("widget", "Widget", manufacturer, Decimal("1"), "USD")
