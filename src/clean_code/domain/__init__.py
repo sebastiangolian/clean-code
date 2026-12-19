@@ -4,7 +4,6 @@ from clean_code.domain.order_line import OrderLine
 from clean_code.domain.order_status import OrderStatus
 from clean_code.domain.product import Product
 
-
 __all__ = [
     "InvalidOrderStateError",
     "Manufacturer",
