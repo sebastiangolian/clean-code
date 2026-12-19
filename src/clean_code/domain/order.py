@@ -1,4 +1,14 @@
 
+from decimal import Decimal
+
+from clean_code.domain.order_line import OrderLine
+from clean_code.domain.order_status import OrderStatus
+from clean_code.domain.product import Product
+
+class InvalidOrderStateError(ValueError):
+
+class Order:
+
     __slots__ = ("_order_id", "_lines", "_status")
 
     def __init__(self, order_id: str) -> None:
