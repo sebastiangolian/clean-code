@@ -22,6 +22,9 @@ class Order(MutableDomainModel):
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
     _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
 
+    def __init__(self, order_id: NonEmptyText) -> None:
+        super().__init__(order_id=order_id)
+
     @property
     def status(self) -> OrderStatus:
         return self._status
