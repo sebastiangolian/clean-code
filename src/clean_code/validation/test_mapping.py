@@ -34,7 +34,7 @@ def test_product_mapping_is_bidirectional(product: Product) -> None:
     assert request == ProductInput(
         product_id="widget",
         name="Widget",
-        manufacturer=manufacturer,
+        manufacturer=product.manufacturer,
         unit_price=Decimal("2.50"),
         currency="USD",
     )
