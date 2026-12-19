@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import overload
 
 from pydantic import InstanceOf
 
@@ -18,6 +19,7 @@ class Product(DomainModel):
     unit_price: NonNegativeAmount
     currency: CurrencyCode
 
+    @overload
     def __init__(
         self,
         product_id: NonEmptyText,
@@ -25,14 +27,21 @@ class Product(DomainModel):
         manufacturer: Manufacturer,
         unit_price: Decimal,
         currency: CurrencyCode,
-    ) -> None:
-        super().__init__(
-            product_id=product_id,
-            name=name,
-            manufacturer=manufacturer,
-            unit_price=unit_price,
-            currency=currency,
-        )
+    ) -> None: ...
+
+    @overload
+    def __init__(
+        self,
+        *,
+        product_id: NonEmptyText,
+        name: NonEmptyText,
+        manufacturer: Manufacturer,
+        unit_price: Decimal,
+        currency: CurrencyCode,
+    ) -> None: ...
+
+    def __init__(self, *args: object, **data: object) -> None:
+        super().__init__(*args, **data)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Product):
