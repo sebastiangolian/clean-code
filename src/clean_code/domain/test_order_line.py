@@ -84,7 +84,6 @@ def test_snapshot_comparison_ignores_quantity(product: Product) -> None:
     assert first.has_same_product_snapshot(second)
 
 
-
 def test_order_line_is_immutable(product: Product) -> None:
     line = OrderLine.from_product(product)
 
