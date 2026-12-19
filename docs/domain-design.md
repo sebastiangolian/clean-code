@@ -49,6 +49,20 @@ on a live catalog lookup.
 - Invalid construction or an illegal domain operation fails explicitly with a
   meaningful exception.
 
+## Order lifecycle
+
+Orders start in `draft`. A non-empty draft may be submitted, and only a submitted
+order may be approved. Draft and submitted orders may be cancelled. Approved and
+cancelled orders are terminal states. Adding or removing products is permitted only
+while the order is a draft; invalid transitions and edits raise
+`InvalidOrderStateError`.
+
+```text
+DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
+  │                     │
+  └──── cancel ─────────┴──── cancel ─────> CANCELLED
+```
+
 ## SOLID / Clean Code decisions
 
 - **SRP:** manufacturer, product, line, and order each have one domain responsibility.
