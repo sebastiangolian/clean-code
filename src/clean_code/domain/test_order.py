@@ -312,7 +312,7 @@ def test_order_state_is_not_exposed_for_direct_mutation(product: Product) -> Non
     order.add_product(product)
 
     with pytest.raises(AttributeError):
-        order.status = OrderStatus.APPROVED
+        cast(Any, order).status = OrderStatus.APPROVED
 
 
 def test_order_lines_collection_cannot_be_mutated_through_property(
