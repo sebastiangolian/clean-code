@@ -41,8 +41,6 @@ def test_product_rejects_empty_name(manufacturer: Manufacturer, name: str) -> No
 @pytest.mark.parametrize(
     "price", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity")]
 )
-
-
 def test_product_rejects_invalid_price(
     manufacturer: Manufacturer, price: Decimal
 ) -> None:
@@ -77,8 +75,6 @@ def test_product_requires_manufacturer_instance() -> None:
         ("widget", "Widget", Decimal("1"), 123),
     ],
 )
-
-
 def test_product_rejects_invalid_field_types(
     manufacturer: Manufacturer,
     product_id: object,
@@ -140,9 +136,7 @@ def test_product_model_dump_round_trip(manufacturer: Manufacturer) -> None:
 
     assert serialized["manufacturer"] == manufacturer.model_dump()
 
-    restored = Product.model_validate(
-        {**serialized, "manufacturer": manufacturer}
-    )
+    restored = Product.model_validate({**serialized, "manufacturer": manufacturer})
 
     assert restored == product
     assert restored.manufacturer == manufacturer
