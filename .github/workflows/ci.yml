@@ -37,7 +37,9 @@ jobs:
         run: ruff check src/clean_code
 
       - name: Check formatting with Ruff
-        run: ruff format --check src/clean_code
+        run: |
+          ruff format src/clean_code
+          git diff --exit-code
 
       - name: Check types with mypy
         run: mypy src/clean_code
