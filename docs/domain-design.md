@@ -47,8 +47,8 @@ on a live catalog lookup.
 - Monetary values use `Decimal`, never binary floating-point arithmetic; prices are
   non-negative and finite.
 - Quantities are positive integers; booleans are not valid quantities.
-- Currency strings are normalized to uppercase three-letter codes. The domain checks
-  the shape, not membership in the ISO 4217 registry.
+- Product currency values are normalized to uppercase three-letter codes; order-line
+  snapshots require that canonical form. The domain checks shape, not ISO 4217 membership.
 - All lines in one order use the same currency; mixed-currency totals are rejected
   rather than converted implicitly.
 - The order is the sole authority for adding/removing lines and calculating totals.
@@ -169,8 +169,8 @@ existing aggregate state or business invariants.
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
 - **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
   stable identifiers. Descriptive and commercial fields do not redefine identity.
-- **DIP / dependency direction:** domain rules depend only on Python standard-library
-  types and other domain models. Pydantic is used directly by domain models for structural validation.
+- **DIP / dependency direction:** domain rules depend on standard-library values and
+  other domain models; Pydantic provides structural validation for domain fields.
 - **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
   are introduced without a genuine substitution boundary.
 - **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
