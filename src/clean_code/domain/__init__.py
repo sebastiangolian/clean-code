@@ -6,6 +6,8 @@ line and lifecycle status, the product and manufacturer entities, and the
 exception raised for invalid order-state operations.
 
 Example:
+    from decimal import Decimal
+
     from clean_code.domain import Manufacturer, Order, Product
 
     manufacturer = Manufacturer("acme", "Acme Ltd.")
