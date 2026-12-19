@@ -5,12 +5,10 @@ import pytest
 
 from clean_code.domain import Manufacturer, OrderLine, Product
 
-
 @pytest.fixture
 def product() -> Product:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
     return Product("widget", "Widget", manufacturer, Decimal("2.50"), "USD")
-
 
 def test_order_line_captures_product_snapshot(product: Product) -> None:
     line = OrderLine.from_product(product, quantity=3)
@@ -24,14 +22,12 @@ def test_order_line_captures_product_snapshot(product: Product) -> None:
     assert line.currency == "USD"
     assert line.total == Decimal("7.50")
 
-
 @pytest.mark.parametrize("quantity", [0, -1])
 def test_order_line_rejects_non_positive_quantity(
     product: Product, quantity: int
 ) -> None:
     with pytest.raises(ValueError, match="quantity"):
         OrderLine.from_product(product, quantity)
-
 
 @pytest.mark.parametrize("quantity", [True, 1.5, "2"])
 def test_order_line_rejects_non_integer_quantity(
@@ -40,11 +36,9 @@ def test_order_line_rejects_non_integer_quantity(
     with pytest.raises(TypeError, match="quantity"):
         OrderLine.from_product(product, cast(Any, quantity))
 
-
 def test_order_line_requires_product_instance() -> None:
     with pytest.raises(TypeError, match="product"):
         OrderLine.from_product(cast(Any, "widget"))
-
 
 def test_added_quantity_returns_new_line_without_mutating_original(
     product: Product,
@@ -57,14 +51,12 @@ def test_added_quantity_returns_new_line_without_mutating_original(
     assert updated.quantity == 6
     assert updated.total == Decimal("15.00")
 
-
 @pytest.mark.parametrize("quantity", [0, -2])
 def test_adding_invalid_quantity_is_rejected(product: Product, quantity: int) -> None:
     line = OrderLine.from_product(product)
 
     with pytest.raises(ValueError, match="quantity"):
         line.with_added_quantity(quantity)
-
 
 @pytest.mark.parametrize("quantity", [True, 1.5])
 def test_adding_non_integer_quantity_is_rejected(
@@ -74,7 +66,6 @@ def test_adding_non_integer_quantity_is_rejected(
 
     with pytest.raises(TypeError, match="quantity"):
         line.with_added_quantity(cast(Any, quantity))
-
 
 def test_snapshot_comparison_ignores_quantity(product: Product) -> None:
     first = OrderLine.from_product(product, 1)
