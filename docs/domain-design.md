@@ -137,10 +137,14 @@ complete suite and configured quality checks from the repository root:
 ```bash
 python -m pytest
 ruff check .
-ruff format --check .
+ruff format .
+git diff --exit-code -- .
 mypy
 ```
 
-The CI workflow runs these checks on Python 3.15. This document therefore
-describes the implemented module and its current public API, rather than a
-future implementation plan.
+The `ruff format .` command applies the formatter, and the following
+`git diff --exit-code -- .` command makes CI fail if formatting changed tracked
+files, displaying the exact diff for diagnosis. This matches the formatting step
+in `.github/workflows/ci.yml`. CI runs these checks on Python 3.15. This document
+describes the implemented module and its current public API, rather than a future
+implementation plan.
