@@ -6,6 +6,7 @@ import pytest
 
 from clean_code.domain import Manufacturer, Product
 
+
 @pytest.fixture
 def manufacturer() -> Manufacturer:
     return Manufacturer("acme", "Acme Ltd.")
