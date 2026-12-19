@@ -112,3 +112,28 @@ def test_product_is_immutable(manufacturer: Manufacturer) -> None:
 
     with pytest.raises(ValidationError):
         cast(Any, product).name = "Changed"
+
+
+@pytest.mark.parametrize("price", [Decimal("-1"), Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")])
+def test_product_rejects_all_non_finite_or_negative_decimal_prices(
+    manufacturer: Manufacturer, price: Decimal
+) -> None:
+    with pytest.raises(ValidationError):
+        Product("widget", "Widget", manufacturer, price, "USD")
+
+
+@pytest.mark.parametrize("currency", ["usd", "US1", "UŚD", "USDD", ""])
+def test_product_rejects_currency_outside_three_ascii_letters(
+    manufacturer: Manufacturer, currency: str
+) -> None:
+    with pytest.raises(ValidationError):
+        Product("widget", "Widget", manufacturer, Decimal("0"), currency)
+
+
+def test_product_model_dump_round_trip(manufacturer: Manufacturer) -> None:
+    product = Product("widget", "Widget", manufacturer, Decimal("0"), "usd")
+
+    restored = Product.model_validate(product.model_dump())
+
+    assert restored == product
+    assert restored.manufacturer == manufacturer
