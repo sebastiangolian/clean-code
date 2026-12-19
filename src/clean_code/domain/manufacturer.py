@@ -1,8 +1,9 @@
-
 from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
+
+
 class Manufacturer:
 
     manufacturer_id: str
