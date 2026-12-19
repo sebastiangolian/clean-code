@@ -1,6 +1,6 @@
 """Product entity and its commercial domain invariants."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 import re
 
@@ -11,18 +11,17 @@ _CURRENCY_PATTERN = re.compile(r"[A-Z]{3}", re.ASCII)
 
 @dataclass(frozen=True, slots=True)
 class Product:
-    """A catalog product associated with exactly one manufacturer.
+    """A product entity associated with exactly one manufacturer.
 
-    Product prices use :class:`~decimal.Decimal` to avoid binary floating-point
-    rounding. Currency codes are normalized to uppercase and validated as
-    three-letter ISO 4217-style codes. The entity is immutable after creation.
+    Product identity is its stable product ID. Commercial data uses Decimal
+    and a normalized three-letter currency code. All fields are immutable.
     """
 
     product_id: str
-    name: str
-    manufacturer: Manufacturer
-    unit_price: Decimal
-    currency: str
+    name: str = field(compare=False)
+    manufacturer: Manufacturer = field(compare=False)
+    unit_price: Decimal = field(compare=False)
+    currency: str = field(compare=False)
 
     def __post_init__(self) -> None:
         """Validate and normalize product identity and commercial data."""
