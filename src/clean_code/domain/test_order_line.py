@@ -1,6 +1,7 @@
 """Tests for immutable order-line snapshots."""
 
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 
@@ -39,12 +40,12 @@ def test_order_line_rejects_non_integer_quantity(
     product: Product, quantity: object
 ) -> None:
     with pytest.raises(TypeError, match="quantity"):
-        OrderLine.from_product(product, quantity)  # type: ignore[arg-type]
+        OrderLine.from_product(product, cast(Any, quantity))
 
 
 def test_order_line_requires_product_instance() -> None:
     with pytest.raises(TypeError, match="product"):
-        OrderLine.from_product("widget")  # type: ignore[arg-type]
+        OrderLine.from_product(cast(Any, "widget"))
 
 
 def test_added_quantity_returns_new_line_without_mutating_original(
@@ -74,7 +75,7 @@ def test_adding_non_integer_quantity_is_rejected(
     line = OrderLine.from_product(product)
 
     with pytest.raises(TypeError, match="quantity"):
-        line.with_added_quantity(quantity)  # type: ignore[arg-type]
+        line.with_added_quantity(cast(Any, quantity))
 
 
 def test_snapshot_comparison_ignores_quantity(product: Product) -> None:
