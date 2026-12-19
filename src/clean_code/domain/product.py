@@ -1,8 +1,8 @@
 """Product entity and its commercial domain invariants."""
 
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-import re
 
 from clean_code.domain.manufacturer import Manufacturer
 
