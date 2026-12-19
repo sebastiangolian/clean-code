@@ -1,19 +1,18 @@
 """Manufacturer entity and its domain invariants."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
 class Manufacturer:
-    """A manufacturer identified by a stable, non-empty identifier.
+    """A manufacturer entity whose identity is its stable manufacturer ID.
 
     The identifier and name are normalized by trimming surrounding whitespace.
-    A manufacturer is immutable after construction so its identity and descriptive
-    data cannot be changed behind the back of products that reference it.
+    Equality and hashing use the identifier, while descriptive data is immutable.
     """
 
     manufacturer_id: str
-    name: str
+    name: str = field(compare=False)
 
     def __post_init__(self) -> None:
         """Validate and normalize manufacturer identity and name."""
