@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 import pytest
@@ -26,15 +25,18 @@ from clean_code.validation.models import (
 def manufacturer() -> Manufacturer:
     return Manufacturer("acme", "Acme Ltd.")
 
+
 @pytest.fixture
 def product(manufacturer: Manufacturer) -> Product:
     return Product("widget", "Widget", manufacturer, Decimal("2.50"), "USD")
+
 
 def test_manufacturer_mapping_is_bidirectional(manufacturer: Manufacturer) -> None:
     request = manufacturer_from_domain(manufacturer)
 
     assert request == ManufacturerInput(manufacturer_id="acme", name="Acme Ltd.")
     assert manufacturer_to_domain(request) == manufacturer
+
 
 def test_product_mapping_is_bidirectional(product: Product) -> None:
     request = product_from_domain(product)
@@ -53,6 +55,7 @@ def test_product_mapping_is_bidirectional(product: Product) -> None:
     assert restored == product
     assert restored.manufacturer == product.manufacturer
 
+
 def test_order_line_mapping_is_bidirectional(product: Product) -> None:
     order = Order("order-1")
     order.add_product(product, quantity=3)
@@ -70,6 +73,7 @@ def test_order_line_mapping_is_bidirectional(product: Product) -> None:
         currency="USD",
     )
     assert order_line_to_domain(request) == line
+
 
 def test_order_mapping_preserves_lines_and_total(product: Product) -> None:
     order = Order("order-1")
@@ -97,12 +101,14 @@ def test_order_mapping_preserves_lines_and_total(product: Product) -> None:
     assert restored.total == order.total
     assert restored.status is OrderStatus.DRAFT
 
+
 def test_order_mapping_preserves_empty_order() -> None:
     restored = order_to_domain(order_from_domain(Order("empty")))
 
     assert restored.order_id == "empty"
     assert restored.lines == ()
     assert restored.total == Decimal("0")
+
 
 def test_order_mapping_delegates_mixed_currency_rule_to_domain() -> None:
     request = OrderInput(
@@ -132,6 +138,7 @@ def test_order_mapping_delegates_mixed_currency_rule_to_domain() -> None:
     with pytest.raises(ValueError, match="same currency"):
         order_to_domain(request)
 
+
 def test_order_mapping_delegates_conflicting_snapshot_rule_to_domain() -> None:
     request = OrderInput(
         order_id="order-1",
@@ -159,6 +166,7 @@ def test_order_mapping_delegates_conflicting_snapshot_rule_to_domain() -> None:
 
     with pytest.raises(ValueError, match="conflicting"):
         order_to_domain(request)
+
 
 def test_order_from_domain_does_not_restore_lifecycle_status(product: Product) -> None:
     order = Order("submitted")
