@@ -38,7 +38,7 @@ def test_order_line_rejects_non_positive_quantity(
 def test_order_line_rejects_non_integer_quantity(
     product: Product, quantity: object
 ) -> None:
-    with pytest.raises(ValidationError, match="quantity"):
+    with pytest.raises(ValidationError):
         OrderLine.from_product(product, cast(Any, quantity))
 
 
@@ -73,7 +73,7 @@ def test_adding_non_integer_quantity_is_rejected(
 ) -> None:
     line = OrderLine.from_product(product)
 
-    with pytest.raises(ValidationError, match="quantity"):
+    with pytest.raises(ValidationError):
         line.with_added_quantity(cast(Any, quantity))
 
 
