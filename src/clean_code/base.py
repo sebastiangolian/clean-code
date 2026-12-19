@@ -16,7 +16,7 @@ class DomainModel(BaseModel):
                 f"Expected at most {len(fields)} positional arguments, got {len(args)}"
             )
 
-        for field_name, value in zip(fields, args):
+        for field_name, value in zip(fields, args, strict=False):
             if field_name in data:
                 raise TypeError(f"Multiple values for field {field_name!r}")
             data[field_name] = value
