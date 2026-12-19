@@ -1,9 +1,9 @@
-from base import DomainModel, Entity
+from base import Entity, StrictModel
 from domain.manufacturer import Manufacturer
 from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount
 
 
-class Product(Entity, DomainModel):
+class Product(Entity, StrictModel):
     product_id: NonEmptyText
     name: NonEmptyText
     manufacturer: Manufacturer

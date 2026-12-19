@@ -1,8 +1,8 @@
-from base import DomainModel, Entity
+from base import Entity, StrictModel
 from domain.types import NonEmptyText
 
 
-class Manufacturer(Entity, DomainModel):
+class Manufacturer(Entity, StrictModel):
     manufacturer_id: NonEmptyText
     name: NonEmptyText
 

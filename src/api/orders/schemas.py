@@ -3,12 +3,12 @@ from decimal import Decimal
 from pydantic import Field
 
 from application import RequestedLine
-from base import DomainModel
+from base import StrictModel
 from domain import Order, OrderLine, OrderStatus
 from domain.types import NonEmptyText, PositiveQuantity
 
 
-class OrderLineRequest(DomainModel):
+class OrderLineRequest(StrictModel):
     product_id: NonEmptyText
     quantity: PositiveQuantity = 1
 
@@ -16,12 +16,12 @@ class OrderLineRequest(DomainModel):
         return RequestedLine(product_id=self.product_id, quantity=self.quantity)
 
 
-class CreateOrderRequest(DomainModel):
+class CreateOrderRequest(StrictModel):
     order_id: NonEmptyText
     lines: list[OrderLineRequest] = Field(default_factory=list)
 
 
-class OrderLineResponse(DomainModel):
+class OrderLineResponse(StrictModel):
     product_id: str
     product_name: str
     manufacturer_id: str
@@ -45,7 +45,7 @@ class OrderLineResponse(DomainModel):
         )
 
 
-class OrderResponse(DomainModel):
+class OrderResponse(StrictModel):
     order_id: str
     status: OrderStatus
     currency: str | None

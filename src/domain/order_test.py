@@ -5,7 +5,14 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from domain import InvalidOrderStateError, Manufacturer, Order, OrderStatus, Product
+from domain import (
+    BusinessRuleError,
+    InvalidOrderStateError,
+    Manufacturer,
+    Order,
+    OrderStatus,
+    Product,
+)
 
 ACME = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 
@@ -56,12 +63,12 @@ def test_add_product_merges_same_product_and_calculates_total() -> None:
 
 
 def test_order_rejects_mixed_currencies() -> None:
-    with pytest.raises(ValueError, match="same currency"):
+    with pytest.raises(BusinessRuleError, match="same currency"):
         draft_with_widget().add_product(make_product("euro", currency="EUR"))
 
 
 def test_order_rejects_conflicting_product_snapshot() -> None:
-    with pytest.raises(ValueError, match="conflicting"):
+    with pytest.raises(BusinessRuleError, match="conflicting"):
         draft_with_widget().add_product(make_product(name="Renamed"))
 
 
@@ -137,3 +144,23 @@ def test_order_id_cannot_be_changed() -> None:
 
 def test_order_identity_is_based_on_order_id() -> None:
     assert draft_with_widget() == Order(order_id="order-1")
+
+
+def test_restore_rebuilds_saved_state() -> None:
+    lines = draft_with_widget().lines
+
+    order = Order.restore("order-1", OrderStatus.SUBMITTED, lines)
+
+    assert order.status is OrderStatus.SUBMITTED
+    assert order.lines == lines
+    with pytest.raises(InvalidOrderStateError):
+        order.add_product(make_product())
+
+
+def test_restore_enforces_order_rules() -> None:
+    euro_order = Order(order_id="euro")
+    euro_order.add_product(make_product("euro", currency="EUR"))
+    lines = [*draft_with_widget().lines, *euro_order.lines]
+
+    with pytest.raises(BusinessRuleError, match="same currency"):
+        Order.restore("order-1", OrderStatus.DRAFT, lines)

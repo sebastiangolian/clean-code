@@ -1,11 +1,11 @@
 from decimal import Decimal
 
-from base import DomainModel
+from base import StrictModel
 from domain.product import Product
 from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount, PositiveQuantity
 
 
-class OrderLine(DomainModel):
+class OrderLine(StrictModel):
     product_id: NonEmptyText
     product_name: NonEmptyText
     manufacturer_id: NonEmptyText

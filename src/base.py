@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from pydantic import BaseModel, ConfigDict
 
 
-class DomainModel(BaseModel):
+class StrictModel(BaseModel):
     model_config = ConfigDict(
         frozen=True,
         extra="forbid",

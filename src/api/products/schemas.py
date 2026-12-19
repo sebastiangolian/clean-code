@@ -1,16 +1,16 @@
 from decimal import Decimal
 
-from base import DomainModel
+from base import StrictModel
 from domain import Manufacturer, Product
 from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount
 
 
-class ManufacturerData(DomainModel):
+class ManufacturerData(StrictModel):
     manufacturer_id: NonEmptyText
     name: NonEmptyText
 
 
-class CreateProductRequest(DomainModel):
+class CreateProductRequest(StrictModel):
     product_id: NonEmptyText
     name: NonEmptyText
     manufacturer: ManufacturerData
@@ -30,7 +30,7 @@ class CreateProductRequest(DomainModel):
         )
 
 
-class ProductResponse(DomainModel):
+class ProductResponse(StrictModel):
     product_id: str
     name: str
     manufacturer: ManufacturerData

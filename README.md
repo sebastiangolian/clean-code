@@ -28,9 +28,9 @@ infrastructure ──> application (implements its repository protocols)
 | --- | --- |
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories. Orders are stored as copies, so a change is persisted only by `save()`. |
+| `infrastructure` | In-memory repositories. Orders are stored as plain records (status and lines) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
 | `domain` | Entities, value objects, the `Order` aggregate, and business rules. No framework or storage code. |
-| `base` | `DomainModel` (shared Pydantic config) and the `Entity` mixin. |
+| `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
 
 `create_app()` wires services to repositories and accepts other repository
 implementations, so storage can change without touching controllers or services.
@@ -60,7 +60,10 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 ```
 
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
-Invalid transitions raise `InvalidOrderStateError`.
+Domain errors derive from `DomainError`: invalid transitions raise
+`InvalidOrderStateError`, and broken rules such as mixed currencies raise
+`BusinessRuleError`. `Order.restore()` rebuilds a stored order and checks the same
+rules.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
@@ -81,11 +84,15 @@ one currency per order stay in `Order`, so they hold however the domain is calle
 | `DELETE` | `/orders/{order_id}/lines/{product_id}` | — | order without the line |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
-Amounts are sent and returned as decimal strings such as `"12.50"`. Errors are
-returned as `{"detail": "..."}`:
+Amounts are sent and returned as decimal strings such as `"12.50"`. Application
+and domain errors are returned as `{"detail": "<message>"}`; an invalid request
+body returns FastAPI's standard 422 response, where `detail` is a list of field
+errors:
 
 | Status | Cause |
 | --- | --- |
-| `404` | Unknown product, order, or order line. |
-| `409` | Duplicate ID, or an operation not allowed in the order's current state. |
-| `422` | Invalid request body, or a broken business rule such as mixed currencies. |
+| `404` | Unknown product, order, or order line (`NotFoundError`). |
+| `409` | Duplicate ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
+| `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
+
+Any other exception is a bug and returns `500` without exposing its message.

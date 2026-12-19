@@ -1,26 +1,34 @@
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Annotated
 
 from pydantic import ConfigDict, Field, PrivateAttr
 
-from base import DomainModel, Entity
+from base import Entity, StrictModel
+from domain.errors import BusinessRuleError, InvalidOrderStateError
 from domain.order_line import OrderLine
 from domain.order_status import OrderStatus
 from domain.product import Product
 from domain.types import NonEmptyText
 
 
-class InvalidOrderStateError(ValueError):
-    pass
-
-
-class Order(Entity, DomainModel):
+class Order(Entity, StrictModel):
     model_config = ConfigDict(frozen=False)
 
     order_id: Annotated[NonEmptyText, Field(frozen=True)]
 
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
     _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
+
+    @classmethod
+    def restore(
+        cls, order_id: str, status: OrderStatus, lines: Iterable[OrderLine]
+    ) -> Order:
+        order = cls(order_id=order_id)
+        for line in lines:
+            order._add_line(line)
+        order._status = status
+        return order
 
     def _identity(self) -> object:
         return self.order_id
@@ -55,12 +63,14 @@ class Order(Entity, DomainModel):
     def _add_line(self, new_line: OrderLine) -> None:
         self._ensure_draft()
         if self._lines and new_line.currency != self.currency:
-            raise ValueError("all products in an order must use the same currency")
+            raise BusinessRuleError(
+                "all products in an order must use the same currency"
+            )
 
         for index, existing_line in enumerate(self._lines):
             if existing_line.product_id == new_line.product_id:
                 if not existing_line.has_same_product_snapshot(new_line):
-                    raise ValueError(
+                    raise BusinessRuleError(
                         "a product identifier cannot have conflicting order data"
                     )
                 self._lines[index] = existing_line.with_added_quantity(

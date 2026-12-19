@@ -2,10 +2,10 @@ from typing import Any, cast
 
 import pytest
 
-from base import DomainModel, Entity
+from base import Entity, StrictModel
 
 
-class Thing(Entity, DomainModel):
+class Thing(Entity, StrictModel):
     thing_id: str
     name: str = ""
 
@@ -13,7 +13,7 @@ class Thing(Entity, DomainModel):
         return self.thing_id
 
 
-class OtherThing(Entity, DomainModel):
+class OtherThing(Entity, StrictModel):
     thing_id: str
 
     def _identity(self) -> object:
@@ -34,7 +34,7 @@ def test_entities_of_different_types_are_not_equal() -> None:
 
 
 def test_entity_requires_identity() -> None:
-    class NoIdentity(Entity, DomainModel):
+    class NoIdentity(Entity, StrictModel):
         thing_id: str
 
     with pytest.raises(TypeError, match="abstract"):
