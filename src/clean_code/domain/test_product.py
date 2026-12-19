@@ -107,4 +107,4 @@ def test_product_is_immutable(manufacturer: Manufacturer) -> None:
     product = Product("widget", "Widget", manufacturer, Decimal("1"), "USD")
 
     with pytest.raises(FrozenInstanceError):
-        setattr(product, "name", "Changed")
+        cast(Any, product).name = "Changed"
