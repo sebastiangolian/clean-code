@@ -12,6 +12,8 @@ NonNegativeAmount = Annotated[
     Decimal,
     Field(strict=True, ge=Decimal("0"), allow_inf_nan=False),
 ]
+
+
 def normalize_currency(value: object) -> object:
     if isinstance(value, str):
         return value.strip().upper()
