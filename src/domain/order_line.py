@@ -1,18 +1,8 @@
 from decimal import Decimal
 
-from pydantic import InstanceOf, TypeAdapter
-
 from base import DomainModel
 from domain.product import Product
-from domain.types import (
-    CurrencySnapshot,
-    NonEmptyText,
-    NonNegativeAmount,
-    PositiveQuantity,
-)
-
-_product_adapter = TypeAdapter(InstanceOf[Product])
-_quantity_adapter = TypeAdapter(PositiveQuantity)
+from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount, PositiveQuantity
 
 
 class OrderLine(DomainModel):
@@ -22,42 +12,28 @@ class OrderLine(DomainModel):
     manufacturer_name: NonEmptyText
     quantity: PositiveQuantity
     unit_price: NonNegativeAmount
-    currency: CurrencySnapshot
+    currency: CurrencyCode
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderLine:
-        validated_product = _product_adapter.validate_python(product)
         return cls(
-            product_id=validated_product.product_id,
-            product_name=validated_product.name,
-            manufacturer_id=validated_product.manufacturer.manufacturer_id,
-            manufacturer_name=validated_product.manufacturer.name,
+            product_id=product.product_id,
+            product_name=product.name,
+            manufacturer_id=product.manufacturer.manufacturer_id,
+            manufacturer_name=product.manufacturer.name,
             quantity=quantity,
-            unit_price=validated_product.unit_price,
-            currency=validated_product.currency,
+            unit_price=product.unit_price,
+            currency=product.currency,
         )
 
     def with_added_quantity(self, quantity: int) -> OrderLine:
-        validated_quantity = _quantity_adapter.validate_python(quantity)
-        return OrderLine(
-            product_id=self.product_id,
-            product_name=self.product_name,
-            manufacturer_id=self.manufacturer_id,
-            manufacturer_name=self.manufacturer_name,
-            quantity=self.quantity + validated_quantity,
-            unit_price=self.unit_price,
-            currency=self.currency,
+        return self.model_validate(
+            self.model_dump() | {"quantity": self.quantity + quantity}
         )
 
     def has_same_product_snapshot(self, other: OrderLine) -> bool:
-        return (
-            self.product_id == other.product_id
-            and self.product_name == other.product_name
-            and self.manufacturer_id == other.manufacturer_id
-            and self.manufacturer_name == other.manufacturer_name
-            and self.unit_price == other.unit_price
-            and self.currency == other.currency
-        )
+        snapshot = {"quantity"}
+        return self.model_dump(exclude=snapshot) == other.model_dump(exclude=snapshot)
 
     @property
     def total(self) -> Decimal:

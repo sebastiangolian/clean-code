@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 
-from api.responses import ProductResponse
 from application import ProductService
+from domain import Product
 from validation import ProductInput
 
 
@@ -9,12 +9,11 @@ def create_product_router(service: ProductService) -> APIRouter:
     router = APIRouter(prefix="/products", tags=["products"])
 
     @router.post("", status_code=status.HTTP_201_CREATED)
-    def create_product(request: ProductInput) -> ProductResponse:
-        product = service.create(request.to_domain())
-        return ProductResponse.from_domain(product)
+    def create_product(request: ProductInput) -> Product:
+        return service.create(request.to_domain())
 
     @router.get("/{product_id}")
-    def get_product(product_id: str) -> ProductResponse:
-        return ProductResponse.from_domain(service.get(product_id))
+    def get_product(product_id: str) -> Product:
+        return service.get(product_id)
 
     return router

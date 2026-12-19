@@ -1,28 +1,28 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BeforeValidator, Field, StrictInt, StrictStr, StringConstraints
-
-NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
-NormalizedNonEmptyText = Annotated[
-    StrictStr, StringConstraints(strip_whitespace=True, min_length=1)
-]
-PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
-NonNegativeAmount = Annotated[
-    Decimal,
-    Field(strict=True, ge=Decimal("0"), allow_inf_nan=False),
-]
+from pydantic import BeforeValidator, Field, StrictInt, StrictStr
 
 
-def normalize_currency(value: object) -> object:
-    if isinstance(value, str):
-        return value.strip().upper()
+def reject_binary_float(value: object) -> object:
+    if isinstance(value, (float, bool)):
+        raise ValueError("amount must be a decimal, not a binary float")
     return value
 
 
+def normalize_currency(value: object) -> object:
+    return value.strip().upper() if isinstance(value, str) else value
+
+
+NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
+PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
+NonNegativeAmount = Annotated[
+    Decimal,
+    BeforeValidator(reject_binary_float),
+    Field(ge=Decimal("0"), allow_inf_nan=False),
+]
 CurrencyCode = Annotated[
     StrictStr,
     BeforeValidator(normalize_currency),
     Field(pattern=r"^[A-Z]{3}$"),
 ]
-CurrencySnapshot = Annotated[StrictStr, Field(pattern=r"^[A-Z]{3}$")]

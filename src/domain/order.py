@@ -1,22 +1,22 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import Field, PrivateAttr, TypeAdapter
+from pydantic import ConfigDict, Field, PrivateAttr
 
-from base import Entity, MutableDomainModel
+from base import DomainModel, Entity
 from domain.order_line import OrderLine
 from domain.order_status import OrderStatus
 from domain.product import Product
-from domain.types import NonEmptyText, NormalizedNonEmptyText
-
-_order_identifier_adapter = TypeAdapter(NormalizedNonEmptyText)
+from domain.types import NonEmptyText
 
 
 class InvalidOrderStateError(ValueError):
     pass
 
 
-class Order(Entity, MutableDomainModel):
+class Order(Entity, DomainModel):
+    model_config = ConfigDict(frozen=False)
+
     order_id: Annotated[NonEmptyText, Field(frozen=True)]
 
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
@@ -68,10 +68,8 @@ class Order(Entity, MutableDomainModel):
 
     def remove_product(self, product_id: str) -> bool:
         self._ensure_draft()
-        normalized_id = _order_identifier_adapter.validate_python(product_id)
-
         for index, line in enumerate(self._lines):
-            if line.product_id == normalized_id:
+            if line.product_id == product_id:
                 del self._lines[index]
                 return True
         return False

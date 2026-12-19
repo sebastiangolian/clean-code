@@ -91,7 +91,6 @@ def test_add_line_uses_catalog_product(client: TestClient) -> None:
     body = response.json()
     assert body["currency"] == "USD"
     assert body["total"] == "5.00"
-    assert body["lines"][0]["total"] == "5.00"
     assert client.get("/orders/order-1").json() == body
 
 

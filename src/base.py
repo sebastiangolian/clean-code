@@ -12,17 +12,7 @@ class DomainModel(BaseModel):
     )
 
 
-class MutableDomainModel(DomainModel):
-    model_config = ConfigDict(frozen=False)
-
-
 class Entity(ABC):
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)
-        mro = cls.__mro__
-        if BaseModel in mro and mro.index(BaseModel) < mro.index(Entity):
-            raise TypeError(f"{cls.__name__} must list Entity before its model base")
-
     @abstractmethod
     def _identity(self) -> object: ...
 
