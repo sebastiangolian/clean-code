@@ -1,5 +1,3 @@
-"""Tests for immutable order-line snapshots."""
-
 from decimal import Decimal
 from typing import Any, cast
 
