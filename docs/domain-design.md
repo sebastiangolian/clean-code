@@ -4,13 +4,13 @@
 
 The project separates the business domain from structural validation of external
 input. The `clean_code.domain` package models manufacturers, products, order lines,
-and orders. It contains business rules only: no database, web framework, filesystem,
-network, or Pydantic dependency.
+and orders. Pydantic v2 provides field validation and model configuration; aggregate
+business rules remain in domain methods.
 
 The `clean_code.validation` package is an application boundary built with Pydantic
 v2. It validates incoming data and explicitly maps validated models to domain
-objects. Dependencies point inward: validation may use domain constructors in
-mapping code, but domain modules never import validation or Pydantic.
+objects. Both domain and input contracts use Pydantic; mapping code is responsible
+for converting permissive external representations into validated domain objects.
 
 ## Domain model and responsibilities
 
@@ -80,14 +80,14 @@ The package defines typed Pydantic `BaseModel` contracts:
 
 | Model | Input contract |
 | --- | --- |
-| `ManufacturerInput` | Required manufacturer identifier and name. |
 | `ProductInput` | Product identifier, name, nested manufacturer, unit price, and currency. |
 | `OrderLineInput` | Product/manufacturer snapshot, positive quantity, unit price, and currency. |
 | `OrderInput` | Order identifier and optional initial lines; defaults to an empty list. |
 
-Shared field types describe non-empty text, currency codes, non-negative monetary
-amounts, and positive strict integer quantities. The common model configuration
-strips surrounding whitespace, validates defaults, and rejects unknown fields.
+Shared field types in `clean_code.domain.types` describe non-empty text, currency
+codes, non-negative monetary amounts, and positive strict integer quantities. The
+common domain model configuration strips surrounding whitespace, validates
+assignments, and rejects unknown fields.
 
 Pydantic is responsible for input shape and basic structural constraints:
 
@@ -170,12 +170,12 @@ existing aggregate state or business invariants.
 - **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
   stable identifiers. Descriptive and commercial fields do not redefine identity.
 - **DIP / dependency direction:** domain rules depend only on Python standard-library
-  types and other domain models. Pydantic is confined to the external input boundary.
+  types and other domain models. Pydantic is used directly by domain models for structural validation.
 - **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
   are introduced without a genuine substitution boundary.
 - **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
   can change its internal collection or status through the supported public API.
-- **Immutability:** manufacturer, product, and order-line objects are frozen dataclass
+- **Immutability:** manufacturer, product, and order-line objects are frozen Pydantic
   snapshots. `Order` remains mutable because it is the lifecycle-owning aggregate.
 - **Determinism:** monetary calculations use `Decimal`; domain methods have no external
   side effects.
@@ -187,6 +187,7 @@ src/clean_code/
 ├── __init__.py
 ├── domain/
 │   ├── __init__.py
+│   ├── types.py
 │   ├── manufacturer.py
 │   ├── test_manufacturer.py
 │   ├── product.py
