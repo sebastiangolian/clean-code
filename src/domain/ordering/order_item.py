@@ -1,15 +1,22 @@
-from base import StrictModel
+from dataclasses import dataclass, replace
+
 from domain.catalog import Manufacturer, Product
 from domain.shared import Money
-from domain.shared.types import NonEmptyText, PositiveQuantity
+from domain.shared.validation import require_positive_quantity, require_text
 
 
-class OrderItem(StrictModel):
-    product_id: NonEmptyText
-    product_name: NonEmptyText
+@dataclass(frozen=True, slots=True)
+class OrderItem:
+    product_id: str
+    product_name: str
     manufacturer: Manufacturer
-    quantity: PositiveQuantity
+    quantity: int
     unit_price: Money
+
+    def __post_init__(self) -> None:
+        require_text(self.product_id, "product id")
+        require_text(self.product_name, "product name")
+        require_positive_quantity(self.quantity)
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderItem:
@@ -22,14 +29,14 @@ class OrderItem(StrictModel):
         )
 
     def with_added_quantity(self, quantity: int) -> OrderItem:
-        return self.model_validate(
-            self.model_dump() | {"quantity": self.quantity + quantity}
-        )
+        return replace(self, quantity=self.quantity + quantity)
 
     def has_same_product_snapshot(self, other: OrderItem) -> bool:
-        ignored = {"quantity"}
-        return self.model_dump(exclude=ignored) == other.model_dump(exclude=ignored)
+        return self._snapshot() == other._snapshot()
 
     @property
     def total(self) -> Money:
         return self.unit_price * self.quantity
+
+    def _snapshot(self) -> tuple[object, ...]:
+        return (self.product_id, self.product_name, self.manufacturer, self.unit_price)

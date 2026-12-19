@@ -1,7 +1,13 @@
-from base import StrictModel
-from domain.shared.types import NonEmptyText
+from dataclasses import dataclass
+
+from domain.shared.validation import require_text
 
 
-class Manufacturer(StrictModel):
-    id: NonEmptyText
-    name: NonEmptyText
+@dataclass(frozen=True, slots=True)
+class Manufacturer:
+    id: str
+    name: str
+
+    def __post_init__(self) -> None:
+        require_text(self.id, "manufacturer id")
+        require_text(self.name, "manufacturer name")

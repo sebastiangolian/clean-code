@@ -1,11 +1,13 @@
+from dataclasses import dataclass
 from typing import Any, cast
 
 import pytest
 
-from base import Entity, StrictModel
+from base import Entity
 
 
-class Thing(Entity, StrictModel):
+@dataclass(frozen=True, eq=False)
+class Thing(Entity):
     thing_id: str
     name: str = ""
 
@@ -13,7 +15,8 @@ class Thing(Entity, StrictModel):
         return self.thing_id
 
 
-class OtherThing(Entity, StrictModel):
+@dataclass(frozen=True, eq=False)
+class OtherThing(Entity):
     thing_id: str
 
     def _identity(self) -> object:
@@ -34,8 +37,8 @@ def test_entities_of_different_types_are_not_equal() -> None:
 
 
 def test_entity_requires_identity() -> None:
-    class NoIdentity(Entity, StrictModel):
-        thing_id: str
+    class NoIdentity(Entity):
+        pass
 
     with pytest.raises(TypeError, match="abstract"):
-        cast(Any, NoIdentity)(thing_id="1")
+        cast(Any, NoIdentity)()

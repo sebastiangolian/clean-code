@@ -1,18 +1,9 @@
 from abc import ABC, abstractmethod
 
-from pydantic import BaseModel, ConfigDict
-
-
-class StrictModel(BaseModel):
-    model_config = ConfigDict(
-        frozen=True,
-        extra="forbid",
-        str_strip_whitespace=True,
-        validate_assignment=True,
-    )
-
 
 class Entity(ABC):
+    __slots__ = ()
+
     @abstractmethod
     def _identity(self) -> object: ...
 

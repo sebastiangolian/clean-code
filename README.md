@@ -1,8 +1,8 @@
 # clean-code
 
-A small Python 3.15 example of Clean Code, SOLID, and a layered architecture:
-a Pydantic v2 domain of manufacturers, products, and orders, exposed through a
-thin FastAPI layer.
+A small Python 3.15 example of Clean Code, SOLID, DDD, and a layered
+architecture: a framework-free domain of manufacturers, products, and orders,
+exposed through a thin FastAPI layer that validates input with Pydantic v2.
 
 ## Quick start
 
@@ -26,11 +26,11 @@ infrastructure ───────────────────> domain
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
+| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `errors.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (`Money`, field types, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Uses Pydantic only to validate immutable values; no web framework or storage code. |
-| `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (`Money`, validation helpers, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Plain Python only: frozen `dataclasses`, no third-party libraries. |
+| `base` | The `Entity` mixin. |
 
 `create_app()` wires services to repositories and the event publisher and accepts
 other implementations of each, so storage or messaging can change without touching
@@ -54,7 +54,7 @@ the two can later become separate services.
   `Manufacturer`, unit price) at the moment it was added, compared field by field.
 - `Order` is the aggregate root and an entity identified by `id`, which the
   order repository generates (`next_id()`); clients cannot choose it. It is a
-  plain class, not a Pydantic model: its items and status are private and change
+  plain class: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `total` is `Money`, or `None` while the order is empty.
 
@@ -88,8 +88,14 @@ The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
 clients can send only the fields a request declares. Order items are requested by
 `product_id` and `quantity`; product names, manufacturers, and prices always come
-from the catalog. Pydantic validates the shape of the data; business rules such as
-one currency per order stay in `Order`, so they hold however the domain is called.
+from the catalog.
+
+Validation is split by responsibility. Pydantic in the API parses and normalizes
+input: it strips whitespace, uppercases currencies, and rejects floats or unknown
+fields. Domain objects are frozen dataclasses that check their invariants in
+`__post_init__` and raise `BusinessRuleError`; they expect normalized values and
+never transform them. Rules such as one currency per order stay in `Order`, so they
+hold however the domain is called.
 
 ## HTTP API
 

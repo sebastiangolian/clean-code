@@ -3,7 +3,6 @@ from decimal import Decimal
 from typing import Any, cast
 
 import pytest
-from pydantic import ValidationError
 
 from domain.catalog import Product
 from domain.ordering import (
@@ -27,7 +26,7 @@ def draft(make_product: ProductFactory) -> Order:
 
 
 def test_new_order_is_empty_draft() -> None:
-    order = Order(" order-1 ")
+    order = Order("order-1")
 
     assert order.id == "order-1"
     assert order.status is OrderStatus.DRAFT
@@ -36,9 +35,10 @@ def test_new_order_is_empty_draft() -> None:
     assert order.total is None
 
 
-def test_order_id_must_not_be_empty() -> None:
+@pytest.mark.parametrize("order_id", ["", " ", " order-1 "])
+def test_order_id_must_be_non_empty_without_padding(order_id: str) -> None:
     with pytest.raises(BusinessRuleError, match="order id"):
-        Order(" ")
+        Order(order_id)
 
 
 def test_order_id_cannot_be_changed() -> None:
@@ -77,11 +77,11 @@ def test_order_rejects_conflicting_product_snapshot(
         draft.add_item(make_product(name="Renamed"))
 
 
-@pytest.mark.parametrize("quantity", [0, -1])
+@pytest.mark.parametrize("quantity", [0, -1, True])
 def test_order_rejects_non_positive_quantity(
     draft: Order, make_product: ProductFactory, quantity: int
 ) -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(BusinessRuleError, match="quantity"):
         draft.add_item(make_product(), quantity)
 
 

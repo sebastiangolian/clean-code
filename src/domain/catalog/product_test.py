@@ -1,37 +1,37 @@
 from collections.abc import Callable
+from dataclasses import FrozenInstanceError, replace
 from typing import Any, cast
 
 import pytest
-from pydantic import ValidationError
 
-from domain.catalog import Product
+from domain.catalog import Manufacturer, Product
+from domain.shared import BusinessRuleError
 
 ProductFactory = Callable[..., Product]
 
 
-def test_product_normalizes_text(make_product: ProductFactory) -> None:
-    data = make_product().model_dump() | {"id": " widget "}
-
-    assert Product.model_validate(data).id == "widget"
-
-
 @pytest.mark.parametrize(
     "changes",
-    [
-        {"id": " "},
-        {"name": ""},
-        {"price": {"amount": "-1", "currency": "USD"}},
-        {"manufacturer": "acme"},
-        {"unexpected": True},
-    ],
+    [{"id": ""}, {"id": " widget "}, {"name": " "}],
 )
-def test_product_rejects_invalid_data(
-    make_product: ProductFactory, changes: dict[str, object]
+def test_product_rejects_invalid_text(
+    make_product: ProductFactory, changes: dict[str, Any]
 ) -> None:
-    with pytest.raises(ValidationError):
-        Product.model_validate(make_product().model_dump() | changes)
+    with pytest.raises(BusinessRuleError):
+        replace(make_product(), **changes)
+
+
+@pytest.mark.parametrize(("manufacturer_id", "name"), [("", "Acme"), ("acme", " ")])
+def test_manufacturer_rejects_invalid_text(manufacturer_id: str, name: str) -> None:
+    with pytest.raises(BusinessRuleError):
+        Manufacturer(id=manufacturer_id, name=name)
+
+
+def test_manufacturer_is_compared_by_value() -> None:
+    assert Manufacturer(id="acme", name="Acme") == Manufacturer(id="acme", name="Acme")
+    assert Manufacturer(id="acme", name="Acme") != Manufacturer(id="acme", name="ACME")
 
 
 def test_product_is_immutable(make_product: ProductFactory) -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(FrozenInstanceError):
         cast(Any, make_product()).name = "Changed"

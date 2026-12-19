@@ -2,10 +2,9 @@ from decimal import Decimal
 
 from pydantic import Field
 
+from api.fields import NonEmptyText, PositiveQuantity, StrictModel
 from application import RequestedItem
-from base import StrictModel
 from domain.ordering import Order, OrderItem, OrderStatus
-from domain.shared.types import NonEmptyText, PositiveQuantity
 
 
 class OrderItemRequest(StrictModel):

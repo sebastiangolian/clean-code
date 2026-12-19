@@ -1,11 +1,18 @@
-from base import StrictModel
+from dataclasses import dataclass
+from decimal import Decimal
+
 from domain.shared.errors import BusinessRuleError
-from domain.shared.types import CurrencyCode, NonNegativeAmount
+from domain.shared.validation import require_amount, require_currency_code
 
 
-class Money(StrictModel):
-    amount: NonNegativeAmount
-    currency: CurrencyCode
+@dataclass(frozen=True, slots=True)
+class Money:
+    amount: Decimal
+    currency: str
+
+    def __post_init__(self) -> None:
+        require_amount(self.amount)
+        require_currency_code(self.currency)
 
     def __add__(self, other: Money) -> Money:
         if other.currency != self.currency:

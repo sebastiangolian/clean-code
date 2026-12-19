@@ -1,5 +1,6 @@
-from base import StrictModel
+from dataclasses import dataclass
 
 
-class DomainEvent(StrictModel):
+@dataclass(frozen=True, slots=True)
+class DomainEvent:
     pass

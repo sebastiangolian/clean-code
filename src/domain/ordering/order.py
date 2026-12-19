@@ -7,6 +7,7 @@ from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
 from domain.ordering.order_item import OrderItem
 from domain.ordering.order_status import OrderStatus
 from domain.shared import BusinessRuleError, DomainEvent, Money
+from domain.shared.validation import require_text
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
 _ALLOWED_TRANSITIONS = {
@@ -18,9 +19,7 @@ _ALLOWED_TRANSITIONS = {
 
 class Order(Entity):
     def __init__(self, order_id: str) -> None:
-        order_id = order_id.strip()
-        if not order_id:
-            raise BusinessRuleError("an order id must not be empty")
+        require_text(order_id, "order id")
         self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
