@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from clean_code.base import MutableDomainModel
+from clean_code.domain.manufacturer import Manufacturer
 from pydantic import (
     BeforeValidator,
     ConfigDict,
@@ -59,18 +60,11 @@ class InputModel(MutableDomainModel):
     model_config = ConfigDict(validate_default=True)
 
 
-class ManufacturerInput(InputModel):
-    manufacturer_id: NonEmptyString = Field(
-        description="Stable manufacturer identifier."
-    )
-    name: NonEmptyString = Field(description="Non-empty manufacturer name.")
-
-
 class ProductInput(InputModel):
     product_id: NonEmptyString = Field(description="Stable product identifier.")
     name: NonEmptyString = Field(description="Non-empty product name.")
-    manufacturer: ManufacturerInput = Field(
-        description="Manufacturer associated with this product."
+    manufacturer: Manufacturer = Field(
+        description="Validated domain manufacturer associated with this product."
     )
     unit_price: NonNegativeAmount
     currency: CurrencyCode
