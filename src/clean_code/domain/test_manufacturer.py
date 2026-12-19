@@ -54,4 +54,4 @@ def test_manufacturer_is_immutable() -> None:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
 
     with pytest.raises(FrozenInstanceError):
-        setattr(manufacturer, "name", "Changed")
+        cast(Any, manufacturer).name = "Changed"
