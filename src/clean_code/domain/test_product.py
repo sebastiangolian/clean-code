@@ -64,7 +64,7 @@ def test_product_rejects_invalid_currency(
 
 
 def test_product_requires_manufacturer_instance() -> None:
-    with pytest.raises(TypeError, match="manufacturer"):
+    with pytest.raises(ValidationError, match="manufacturer"):
         Product("widget", "Widget", cast(Any, "Acme"), Decimal("1"), "USD")
 
 
@@ -86,7 +86,7 @@ def test_product_rejects_invalid_field_types(
     price: object,
     currency: object,
 ) -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(ValidationError):
         Product(
             cast(Any, product_id),
             cast(Any, name),
