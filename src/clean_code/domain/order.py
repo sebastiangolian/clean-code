@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, overload
 
 from pydantic import Field, PrivateAttr, TypeAdapter
 
@@ -22,8 +22,14 @@ class Order(MutableDomainModel):
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
     _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
 
-    def __init__(self, order_id: NonEmptyText) -> None:
-        super().__init__(order_id=order_id)
+    @overload
+    def __init__(self, order_id: NonEmptyText) -> None: ...
+
+    @overload
+    def __init__(self, *, order_id: NonEmptyText) -> None: ...
+
+    def __init__(self, *args: object, **data: object) -> None:
+        super().__init__(*args, **data)
 
     @property
     def status(self) -> OrderStatus:
