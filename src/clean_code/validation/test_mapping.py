@@ -4,8 +4,6 @@ import pytest
 
 from clean_code.domain import Manufacturer, Order, OrderStatus, Product
 from clean_code.validation.mapping import (
-    manufacturer_from_domain,
-    manufacturer_to_domain,
     order_from_domain,
     order_line_from_domain,
     order_line_to_domain,
@@ -14,7 +12,6 @@ from clean_code.validation.mapping import (
     product_to_domain,
 )
 from clean_code.validation.models import (
-    ManufacturerInput,
     OrderInput,
     OrderLineInput,
     ProductInput,
@@ -31,23 +28,13 @@ def product(manufacturer: Manufacturer) -> Product:
     return Product("widget", "Widget", manufacturer, Decimal("2.50"), "USD")
 
 
-def test_manufacturer_mapping_is_bidirectional(manufacturer: Manufacturer) -> None:
-    request = manufacturer_from_domain(manufacturer)
-
-    assert request == ManufacturerInput(manufacturer_id="acme", name="Acme Ltd.")
-    assert manufacturer_to_domain(request) == manufacturer
-
-
 def test_product_mapping_is_bidirectional(product: Product) -> None:
     request = product_from_domain(product)
 
     assert request == ProductInput(
         product_id="widget",
         name="Widget",
-        manufacturer=ManufacturerInput(
-            manufacturer_id="acme",
-            name="Acme Ltd.",
-        ),
+        manufacturer=product.manufacturer,
         unit_price=Decimal("2.50"),
         currency="USD",
     )

@@ -1,26 +1,28 @@
-from dataclasses import dataclass, field
+from typing import overload
+
+from clean_code.base import DomainModel
+from clean_code.domain.types import NonEmptyText
 
 
-@dataclass(frozen=True, slots=True)
+class Manufacturer(DomainModel):
+    manufacturer_id: NonEmptyText
+    name: NonEmptyText
 
+    @overload
+    def __init__(self, manufacturer_id: NonEmptyText, name: NonEmptyText) -> None: ...
 
-class Manufacturer:
-    manufacturer_id: str
-    name: str = field(compare=False)
+    @overload
+    def __init__(
+        self, *, manufacturer_id: NonEmptyText, name: NonEmptyText
+    ) -> None: ...
 
-    def __post_init__(self) -> None:
-        if not isinstance(self.manufacturer_id, str):
-            raise TypeError("manufacturer_id must be a string")
-        if not isinstance(self.name, str):
-            raise TypeError("name must be a string")
+    def __init__(self, *args: object, **data: object) -> None:
+        super().__init__(*args, **data)
 
-        manufacturer_id = self.manufacturer_id.strip()
-        name = self.name.strip()
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Manufacturer):
+            return False
+        return self.manufacturer_id == other.manufacturer_id
 
-        if not manufacturer_id:
-            raise ValueError("manufacturer_id must not be empty")
-        if not name:
-            raise ValueError("name must not be empty")
-
-        object.__setattr__(self, "manufacturer_id", manufacturer_id)
-        object.__setattr__(self, "name", name)
+    def __hash__(self) -> int:
+        return hash(self.manufacturer_id)

@@ -1,7 +1,7 @@
-from dataclasses import FrozenInstanceError
 from typing import Any, cast
 
 import pytest
+from pydantic import ValidationError
 
 from clean_code.domain import Manufacturer
 
@@ -10,8 +10,6 @@ from clean_code.domain import Manufacturer
     ("manufacturer_id", "name"),
     [("acme", "Acme Ltd."), ("  acme-2  ", "  Example Corp  ")],
 )
-
-
 def test_manufacturer_accepts_and_normalizes_valid_data(
     manufacturer_id: str, name: str
 ) -> None:
@@ -23,7 +21,7 @@ def test_manufacturer_accepts_and_normalizes_valid_data(
 
 @pytest.mark.parametrize("manufacturer_id", ["", " ", "\t\n"])
 def test_manufacturer_rejects_empty_identifier(manufacturer_id: str) -> None:
-    with pytest.raises(ValueError, match="manufacturer_id"):
+    with pytest.raises(ValidationError, match="manufacturer_id"):
         Manufacturer(manufacturer_id, "Acme")
 
 
@@ -37,12 +35,10 @@ def test_manufacturer_rejects_empty_name(name: str) -> None:
     ("manufacturer_id", "name"),
     [(1, "Acme"), ("acme", None)],
 )
-
-
 def test_manufacturer_rejects_non_string_fields(
     manufacturer_id: object, name: object
 ) -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(ValidationError):
         Manufacturer(cast(Any, manufacturer_id), cast(Any, name))
 
 
@@ -57,5 +53,27 @@ def test_manufacturer_identity_is_based_on_identifier() -> None:
 def test_manufacturer_is_immutable() -> None:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
 
-    with pytest.raises(FrozenInstanceError):
+    with pytest.raises(ValidationError):
         cast(Any, manufacturer).name = "Changed"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"manufacturer_id": "acme"},
+        {"name": "Acme"},
+        {"manufacturer_id": "acme", "name": "Acme", "region": "EU"},
+    ],
+)
+def test_manufacturer_rejects_missing_or_extra_fields(
+    payload: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError):
+        Manufacturer.model_validate(payload)
+
+
+def test_manufacturer_model_dump_round_trip() -> None:
+    manufacturer = Manufacturer(" acme ", " Acme Ltd. ")
+
+    assert Manufacturer.model_validate(manufacturer.model_dump()) == manufacturer

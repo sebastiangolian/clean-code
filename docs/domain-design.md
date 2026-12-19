@@ -2,15 +2,38 @@
 
 ## Scope and dependency direction
 
-The project separates the business domain from structural validation of external
-input. The `clean_code.domain` package models manufacturers, products, order lines,
-and orders. It contains business rules only: no database, web framework, filesystem,
-network, or Pydantic dependency.
+The `clean_code.domain` package models manufacturers, products, order lines, and
+orders using Pydantic v2. Pydantic validates field types and structural constraints
+in both domain and input models. Domain methods remain responsible for business
+invariants and state transitions.
 
-The `clean_code.validation` package is an application boundary built with Pydantic
-v2. It validates incoming data and explicitly maps validated models to domain
-objects. Dependencies point inward: validation may use domain constructors in
-mapping code, but domain modules never import validation or Pydantic.
+The `clean_code.validation` package defines application-facing request contracts
+and explicit conversions. It is not a second implementation of domain validation:
+shared annotated field types are reused where their semantics match, and mapping
+remains only where input and domain responsibilities differ.
+
+## Shared Pydantic model configuration
+
+`clean_code.base.DomainModel` is the common base for immutable domain entities and
+value objects. Its configuration is:
+
+- `frozen=True`: fields cannot be reassigned after construction;
+- `extra="forbid"`: undeclared input fields are rejected;
+- `str_strip_whitespace=True`: surrounding whitespace is removed from string fields;
+- `validate_assignment=True`: assignments on mutable subclasses are validated.
+
+The base retains the public positional construction style used by the original
+dataclasses while also supporting keyword arguments and Pydantic APIs such as
+`model_validate()` and `model_dump()`. `MutableDomainModel` overrides only
+`frozen=False`; it is used for intentionally mutable input contracts. The domain
+aggregate does not expose mutable state through public model fields.
+
+Shared aliases in `clean_code.domain.types` define reusable constraints:
+non-empty strict strings, normalized non-empty identifiers, positive strict
+integers, finite non-negative `Decimal` amounts, and canonical currency snapshots.
+The field aliases centralize type-level constraints, while model-specific validators
+implement normalization such as uppercasing product currencies. Strict quantity
+validation rejects booleans as well as non-integer values.
 
 ## Domain model and responsibilities
 
@@ -47,8 +70,8 @@ on a live catalog lookup.
 - Monetary values use `Decimal`, never binary floating-point arithmetic; prices are
   non-negative and finite.
 - Quantities are positive integers; booleans are not valid quantities.
-- Currency strings are normalized to uppercase three-letter codes. The domain checks
-  the shape, not membership in the ISO 4217 registry.
+- Product currency values are normalized to uppercase three-letter codes; order-line
+  snapshots require that canonical form. The domain checks shape, not ISO 4217 membership.
 - All lines in one order use the same currency; mixed-currency totals are rejected
   rather than converted implicitly.
 - The order is the sole authority for adding/removing lines and calculating totals.
@@ -71,23 +94,22 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
   └──── cancel ─────────┴──── cancel ─────> CANCELLED
 ```
 
-## Input validation boundary (Pydantic v2)
-
-### Purpose and models
+## Input validation boundary
 
 External request data is structurally validated in `clean_code.validation.models`.
-The package defines typed Pydantic `BaseModel` contracts:
+The contracts inherit from `MutableDomainModel` and use Pydantic v2 field
+constraints. The package defines:
 
 | Model | Input contract |
 | --- | --- |
-| `ManufacturerInput` | Required manufacturer identifier and name. |
 | `ProductInput` | Product identifier, name, nested manufacturer, unit price, and currency. |
 | `OrderLineInput` | Product/manufacturer snapshot, positive quantity, unit price, and currency. |
 | `OrderInput` | Order identifier and optional initial lines; defaults to an empty list. |
 
-Shared field types describe non-empty text, currency codes, non-negative monetary
-amounts, and positive strict integer quantities. The common model configuration
-strips surrounding whitespace, validates defaults, and rejects unknown fields.
+Shared field types in `clean_code.domain.types` describe non-empty text, currency
+codes, non-negative monetary amounts, and positive strict integer quantities. The
+common domain model configuration strips surrounding whitespace, validates
+assignments, and rejects unknown fields.
 
 Pydantic is responsible for input shape and basic structural constraints:
 
@@ -169,13 +191,14 @@ existing aggregate state or business invariants.
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
 - **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
   stable identifiers. Descriptive and commercial fields do not redefine identity.
-- **DIP / dependency direction:** domain rules depend only on Python standard-library
-  types and other domain models. Pydantic is confined to the external input boundary.
+- **DIP / dependency direction:** domain rules depend on standard-library values
+  and other domain models; Pydantic is the validation mechanism for domain fields,
+  not an infrastructure integration.
 - **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
   are introduced without a genuine substitution boundary.
 - **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
   can change its internal collection or status through the supported public API.
-- **Immutability:** manufacturer, product, and order-line objects are frozen dataclass
+- **Immutability:** manufacturer, product, and order-line objects are frozen Pydantic
   snapshots. `Order` remains mutable because it is the lifecycle-owning aggregate.
 - **Determinism:** monetary calculations use `Decimal`; domain methods have no external
   side effects.
@@ -187,6 +210,7 @@ src/clean_code/
 ├── __init__.py
 ├── domain/
 │   ├── __init__.py
+│   ├── types.py
 │   ├── manufacturer.py
 │   ├── test_manufacturer.py
 │   ├── product.py

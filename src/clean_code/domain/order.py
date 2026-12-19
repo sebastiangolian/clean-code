@@ -1,30 +1,35 @@
 from decimal import Decimal
+from typing import Annotated, overload
 
+from pydantic import Field, PrivateAttr, TypeAdapter
+
+from clean_code.base import MutableDomainModel
 from clean_code.domain.order_line import OrderLine
 from clean_code.domain.order_status import OrderStatus
 from clean_code.domain.product import Product
+from clean_code.domain.types import NonEmptyText, NormalizedNonEmptyText
+
+_order_identifier_adapter = TypeAdapter(NormalizedNonEmptyText)
 
 
 class InvalidOrderStateError(ValueError):
     pass
 
 
-class Order:
-    __slots__ = ("_order_id", "_lines", "_status")
+class Order(MutableDomainModel):
+    order_id: Annotated[NonEmptyText, Field(frozen=True)]
 
-    def __init__(self, order_id: str) -> None:
-        if not isinstance(order_id, str):
-            raise TypeError("order_id must be a string")
-        normalized_id = order_id.strip()
-        if not normalized_id:
-            raise ValueError("order_id must not be empty")
-        self._order_id = normalized_id
-        self._lines: list[OrderLine] = []
-        self._status = OrderStatus.DRAFT
+    _lines: list[OrderLine] = PrivateAttr(default_factory=list)
+    _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
 
-    @property
-    def order_id(self) -> str:
-        return self._order_id
+    @overload
+    def __init__(self, order_id: NonEmptyText) -> None: ...
+
+    @overload
+    def __init__(self, *, order_id: NonEmptyText) -> None: ...
+
+    def __init__(self, *args: object, **data: object) -> None:
+        super().__init__(*args, **data)
 
     @property
     def status(self) -> OrderStatus:
@@ -69,11 +74,7 @@ class Order:
 
     def remove_product(self, product_id: str) -> bool:
         self._ensure_draft()
-        if not isinstance(product_id, str):
-            raise TypeError("product_id must be a string")
-        normalized_id = product_id.strip()
-        if not normalized_id:
-            raise ValueError("product_id must not be empty")
+        normalized_id = _order_identifier_adapter.validate_python(product_id)
 
         for index, line in enumerate(self._lines):
             if line.product_id == normalized_id:

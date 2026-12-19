@@ -1,45 +1,52 @@
-import re
-from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import overload
 
+from pydantic import InstanceOf
+
+from clean_code.base import DomainModel
 from clean_code.domain.manufacturer import Manufacturer
+from clean_code.domain.types import (
+    CurrencyCode,
+    NonEmptyText,
+    NonNegativeAmount,
+)
 
-_CURRENCY_PATTERN = re.compile(r"[A-Z]{3}", re.ASCII)
 
+class Product(DomainModel):
+    product_id: NonEmptyText
+    name: NonEmptyText
+    manufacturer: InstanceOf[Manufacturer]
+    unit_price: NonNegativeAmount
+    currency: CurrencyCode
 
-@dataclass(frozen=True, slots=True)
-class Product:
-    product_id: str
-    name: str = field(compare=False)
-    manufacturer: Manufacturer = field(compare=False)
-    unit_price: Decimal = field(compare=False)
-    currency: str = field(compare=False)
+    @overload
+    def __init__(
+        self,
+        product_id: NonEmptyText,
+        name: NonEmptyText,
+        manufacturer: Manufacturer,
+        unit_price: Decimal,
+        currency: CurrencyCode,
+    ) -> None: ...
 
-    def __post_init__(self) -> None:
-        if not isinstance(self.product_id, str):
-            raise TypeError("product_id must be a string")
-        if not isinstance(self.name, str):
-            raise TypeError("name must be a string")
-        if not isinstance(self.manufacturer, Manufacturer):
-            raise TypeError("manufacturer must be a Manufacturer")
-        if not isinstance(self.unit_price, Decimal):
-            raise TypeError("unit_price must be a Decimal")
-        if not isinstance(self.currency, str):
-            raise TypeError("currency must be a string")
+    @overload
+    def __init__(
+        self,
+        *,
+        product_id: NonEmptyText,
+        name: NonEmptyText,
+        manufacturer: Manufacturer,
+        unit_price: Decimal,
+        currency: CurrencyCode,
+    ) -> None: ...
 
-        product_id = self.product_id.strip()
-        name = self.name.strip()
-        currency = self.currency.strip().upper()
+    def __init__(self, *args: object, **data: object) -> None:
+        super().__init__(*args, **data)
 
-        if not product_id:
-            raise ValueError("product_id must not be empty")
-        if not name:
-            raise ValueError("name must not be empty")
-        if not self.unit_price.is_finite() or self.unit_price < 0:
-            raise ValueError("unit_price must be a finite, non-negative amount")
-        if _CURRENCY_PATTERN.fullmatch(currency) is None:
-            raise ValueError("currency must be a three-letter currency code")
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Product):
+            return False
+        return self.product_id == other.product_id
 
-        object.__setattr__(self, "product_id", product_id)
-        object.__setattr__(self, "name", name)
-        object.__setattr__(self, "currency", currency)
+    def __hash__(self) -> int:
+        return hash(self.product_id)

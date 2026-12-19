@@ -1,13 +1,12 @@
 # clean-code
 
-A small Python 3.15+ project demonstrating SOLID and Clean Code practices through
-an explicit, framework-independent order domain and a separate Pydantic input
-validation boundary.
+A small Python 3.15+ project demonstrating SOLID and Clean Code practices with
+Pydantic v2 domain models and an explicit input-mapping boundary.
 
-The domain models manufacturers, products, and orders. It uses typed interfaces,
-immutable entities and value objects where appropriate, explicit validation, and
-`Decimal` for monetary calculations. Pydantic v2 validates external input before
-it is mapped into the domain; domain models do not depend on Pydantic.
+Manufacturers, products, and order lines are immutable Pydantic models. `Order` is
+a mutable Pydantic aggregate whose collection and lifecycle are changed only through
+its methods. Pydantic owns structural validation; the aggregate retains business
+invariants and `Decimal` monetary calculations.
 
 ## Requirements
 
@@ -30,6 +29,7 @@ Pydantic is a runtime dependency. pytest, Ruff, and mypy are development depende
 │       ├── __init__.py
 │       ├── domain/
 │       │   ├── __init__.py
+│       │   ├── types.py
 │       │   ├── manufacturer.py
 │       │   ├── test_manufacturer.py
 │       │   ├── product.py
@@ -50,8 +50,8 @@ Pydantic is a runtime dependency. pytest, Ruff, and mypy are development depende
 ```
 
 Tests use the `test_*.py` naming convention and live next to the source modules
-they exercise. Pytest discovers them under `src/clean_code`. The domain package
-has no dependency on databases, web frameworks, message brokers, or Pydantic.
+they exercise. Pytest discovers them under `src/clean_code`. The domain has no
+infrastructure dependencies such as databases, web frameworks, or message brokers.
 
 ## Set up
 
@@ -97,11 +97,11 @@ The public API is available from `clean_code.domain`:
 - Every line in one order must use the same currency.
 - Quantities must be positive integers; booleans are not accepted.
 - Prices use finite, non-negative `Decimal` values. Binary floating-point values are rejected.
-- Currency values are normalized to uppercase three-letter codes. This format check does not verify membership in the ISO 4217 registry.
+- Product currency values are normalized to uppercase three-letter codes; order-line snapshots require that canonical form. This format check does not verify membership in the ISO 4217 registry.
 - An empty order has no currency and a total of `Decimal("0")`.
 
-`Manufacturer`, `Product`, and `OrderLine` are frozen dataclasses. `Order` is a
-mutable aggregate by design: its internal collection and lifecycle can change only
+`Manufacturer`, `Product`, and `OrderLine` are frozen Pydantic models. `Order` is a
+mutable Pydantic aggregate by design: its internal collection and lifecycle can change only
 through its methods, while callers receive an immutable tuple snapshot of its lines.
 
 ### Order lifecycle
@@ -117,28 +117,82 @@ Submitted orders can be approved or cancelled, but cannot be edited. Approved an
 cancelled orders are terminal states. Invalid lifecycle operations raise
 `InvalidOrderStateError`.
 
-## Input validation boundary
+## Pydantic model architecture
 
-External data is validated by Pydantic v2 models in `clean_code.validation` before
-it is mapped into domain objects:
+Pydantic v2 is used consistently for domain models and external input contracts.
+The shared `clean_code.base.DomainModel` configures `frozen=True`,
+`extra="forbid"`, `str_strip_whitespace=True`, and `validate_assignment=True`.
+This gives immutable domain entities and value objects one validation policy:
+unknown fields are rejected, surrounding whitespace is removed from strings, and
+field values are validated at construction. The base also preserves the existing
+positional constructors while allowing normal Pydantic keyword construction,
+`model_validate()`, and `model_dump()`.
 
-- `ManufacturerInput` validates manufacturer identifiers and names.
-- `ProductInput` validates product data and its nested manufacturer.
+`MutableDomainModel` inherits that configuration with `frozen=False` for models
+whose fields are intentionally mutable. It is used by the input contracts; it does
+not make the domain entities mutable. The aggregate's mutable state is separately
+encapsulated in `Order` private attributes.
+
+Shared annotated field types in `clean_code.domain.types` express non-empty strict
+text, positive strict integer quantities, finite non-negative `Decimal` amounts,
+and currency formats. Field declarations and Pydantic constraints handle structural
+validation; model-specific validators handle normalization such as converting a
+product currency to uppercase. Monetary values must not be supplied as binary
+floating-point numbers.
+
+### Creating domain models
+
+Domain models can be created with the established positional API or with named
+fields. Pydantic also supports validation from mappings and serialization:
+
+```python
+from decimal import Decimal
+
+from clean_code.domain import Manufacturer, Product
+
+manufacturer = Manufacturer("acme", "Acme Ltd.")
+product = Product(
+    product_id="widget-001",
+    name="Widget",
+    manufacturer=manufacturer,
+    unit_price=Decimal("12.50"),
+    currency="pln",
+)
+
+same_product = Product.model_validate(product.model_dump())
+assert same_product.currency == "PLN"
+```
+
+`Manufacturer`, `Product`, and `OrderLine` are frozen snapshots. Attempts to
+assign to their fields raise Pydantic's `ValidationError`. Structural validation
+raises `ValidationError` at model construction or mapping validation.
+
+## Input validation and mapping boundary
+
+The `clean_code.validation` package defines contracts for external request shapes:
+
+- `ProductInput` validates product data and embeds the domain `Manufacturer`
+  directly, avoiding a duplicate manufacturer model.
 - `OrderLineInput` validates a product/manufacturer snapshot and quantity.
 - `OrderInput` validates order creation data; omitted `lines` defaults to an empty
   list, allowing an empty draft.
 
-The boundary checks required and non-empty text, strict field types, positive
-integer quantities, finite non-negative decimal amounts, three-letter currency
-format, whitespace trimming, currency uppercasing, and rejects unknown fields.
-Prices should be supplied as `Decimal`, integer, or decimal text—not binary floats.
+These contracts reuse the shared domain field types where their semantics match.
+They can accept external representations supported by their Pydantic field
+definitions, such as decimal text for request amounts, while the domain's strict
+monetary type requires a `Decimal`. Unknown fields are rejected.
+
+Use `model_validate()` at an external-data boundary, then call the explicit mapper
+when an application operation needs a domain object. Mapping is deliberately kept
+for products, order lines, and orders because input contracts and domain objects
+have different responsibilities. A separate `ManufacturerInput` is unnecessary:
+`Manufacturer` itself is the validated model used in the nested product contract.
 
 Pydantic owns structural validation and input normalization, not business decisions.
 The domain independently enforces its invariants even when a caller bypasses the
 validation package. In particular, order-wide currency consistency, conflicting
 product snapshots, aggregate mutation rules, totals, and lifecycle transitions
-remain the responsibility of domain objects. This keeps the domain usable without
-a transport or validation framework.
+remain the responsibility of domain objects.
 
 ### Validating and mapping input
 
@@ -172,7 +226,6 @@ objects through their normal constructors, so domain invariants are checked agai
 
 The `clean_code.validation` package exports conversions in both directions:
 
-- `manufacturer_to_domain` / `manufacturer_from_domain`
 - `product_to_domain` / `product_from_domain`
 - `order_line_to_domain` / `order_line_from_domain`
 - `order_to_domain` / `order_from_domain`
@@ -248,5 +301,5 @@ GitHub Actions runs on pushes to `main` and `feat/**`, pull requests targeting
 - Encapsulate aggregate state and validate changes at its boundary.
 - Prefer immutable value objects and snapshots where they protect invariants.
 - Use `Decimal` for money and meaningful exceptions for invalid operations.
-- Keep Pydantic at the application input boundary; do not import it from domain modules.
+- Use Pydantic field constraints for structural validation in domain and input models; keep aggregate business rules in domain methods.
 - Test normal, boundary, invalid, and mapping scenarios next to the relevant modules.

@@ -3,45 +3,12 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from clean_code.domain import Manufacturer
 from clean_code.validation.models import (
-    ManufacturerInput,
     OrderInput,
     OrderLineInput,
     ProductInput,
 )
-
-
-def test_manufacturer_input_strips_required_text() -> None:
-    data = ManufacturerInput(manufacturer_id=" acme ", name=" Acme Ltd. ")
-
-    assert data.manufacturer_id == "acme"
-    assert data.name == "Acme Ltd."
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"manufacturer_id": "", "name": "Acme"},
-        {"manufacturer_id": " ", "name": "Acme"},
-        {"manufacturer_id": "acme", "name": "\t"},
-        {"manufacturer_id": "acme"},
-        {"name": "Acme"},
-    ],
-)
-
-
-def test_manufacturer_input_rejects_missing_or_blank_fields(
-    payload: dict[str, str],
-) -> None:
-    with pytest.raises(ValidationError):
-        ManufacturerInput.model_validate(payload)
-
-
-def test_manufacturer_input_rejects_unknown_fields() -> None:
-    with pytest.raises(ValidationError, match="extra_forbidden"):
-        ManufacturerInput.model_validate(
-            {"manufacturer_id": "acme", "name": "Acme", "region": "EU"}
-        )
 
 
 def test_product_input_validates_nested_manufacturer_and_normalizes_currency() -> None:
@@ -55,6 +22,7 @@ def test_product_input_validates_nested_manufacturer_and_normalizes_currency() -
         }
     )
 
+    assert isinstance(data.manufacturer, Manufacturer)
     assert data.manufacturer.manufacturer_id == "acme"
     assert data.unit_price == Decimal("12.50")
     assert data.currency == "USD"
@@ -176,3 +144,46 @@ def test_order_input_validates_every_nested_line() -> None:
                 ],
             }
         )
+
+
+def test_input_models_reject_unknown_fields() -> None:
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        ProductInput.model_validate(
+            {
+                "product_id": "widget",
+                "name": "Widget",
+                "manufacturer": {"manufacturer_id": "acme", "name": "Acme"},
+                "unit_price": "1.00",
+                "currency": "USD",
+                "unexpected": True,
+            }
+        )
+
+
+def test_order_input_strips_identifier_and_defaults_lines() -> None:
+    order = OrderInput.model_validate({"order_id": " order-1 "})
+
+    assert order.order_id == "order-1"
+    assert order.lines == []
+
+
+def test_order_input_rejects_blank_identifier() -> None:
+    with pytest.raises(ValidationError):
+        OrderInput.model_validate({"order_id": "  "})
+
+
+def test_input_assignment_validation_preserves_previous_value() -> None:
+    data = OrderLineInput(
+        product_id="widget",
+        product_name="Widget",
+        manufacturer_id="acme",
+        manufacturer_name="Acme",
+        quantity=2,
+        unit_price=Decimal("1.00"),
+        currency="USD",
+    )
+
+    with pytest.raises(ValidationError):
+        data.quantity = 0
+
+    assert data.quantity == 2

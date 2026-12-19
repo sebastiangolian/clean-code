@@ -33,5 +33,11 @@ jobs:
       - name: Run colocated unit tests
         run: python -m pytest src/clean_code
 
+      - name: Lint with Ruff
+        run: ruff check src/clean_code
+
+      - name: Check formatting with Ruff
+        run: ruff format --check src/clean_code
+
       - name: Check types with mypy
         run: mypy src/clean_code
