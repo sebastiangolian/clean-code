@@ -52,7 +52,7 @@ def test_product_rejects_invalid_price(
 
 def test_product_rejects_float_price(manufacturer: Manufacturer) -> None:
     with pytest.raises(TypeError, match="unit_price"):
-        Product("widget", "Widget", manufacturer, 1.25, "USD")  # type: ignore[arg-type]
+        Product("widget", "Widget", manufacturer, cast(Any, 1.25), "USD")
 
 
 @pytest.mark.parametrize("currency", ["US", "USDD", "1SD", "PL€", ""])
@@ -109,4 +109,4 @@ def test_product_is_immutable(manufacturer: Manufacturer) -> None:
     product = Product("widget", "Widget", manufacturer, Decimal("1"), "USD")
 
     with pytest.raises(FrozenInstanceError):
-        product.name = "Changed"  # type: ignore[misc]
+        setattr(product, "name", "Changed")
