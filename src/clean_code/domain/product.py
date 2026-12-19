@@ -1,35 +1,8 @@
-from decimal import Decimal
-from typing import Annotated
-
-from pydantic import BeforeValidator, Field, InstanceOf, StrictStr
+from pydantic import InstanceOf
 
 from clean_code.base import DomainModel
 from clean_code.domain.manufacturer import Manufacturer
-
-
-def require_decimal(value: object) -> Decimal:
-    if not isinstance(value, Decimal):
-        raise ValueError("unit_price must be a Decimal")
-    return value
-
-
-def normalize_currency(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("currency must be a string")
-    return value.strip().upper()
-
-
-NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
-CurrencyCode = Annotated[
-    StrictStr,
-    BeforeValidator(normalize_currency),
-    Field(pattern=r"^[A-Z]{3}$"),
-]
-NonNegativeAmount = Annotated[
-    Decimal,
-    BeforeValidator(require_decimal),
-    Field(ge=Decimal("0"), allow_inf_nan=False),
-]
+from clean_code.domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount
 
 
 class Product(DomainModel):
