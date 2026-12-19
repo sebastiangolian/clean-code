@@ -148,3 +148,42 @@ files, displaying the exact diff for diagnosis. This matches the formatting step
 in `.github/workflows/ci.yml`. CI runs these checks on Python 3.15. This document
 describes the implemented module and its current public API, rather than a future
 implementation plan.
+
+
+## Input validation boundary
+
+External request data is validated in `clean_code.validation` with Pydantic v2.
+Its `BaseModel` types describe the shape of incoming manufacturer, product,
+order-line, and order data. This layer is responsible for:
+
+- parsing and checking input types (including strict integer quantities);
+- checking required fields, non-empty text, and rejecting unknown fields;
+- normalizing presentation-independent input formats such as whitespace and
+  three-letter uppercase currency codes;
+- applying basic value constraints needed to safely accept input, such as
+  positive quantities and finite, non-negative decimal amounts.
+
+The validation package does not import `clean_code.domain`, and the domain
+package does not import Pydantic. The boundary models are not domain entities
+and do not own business decisions.
+
+### Responsibilities that remain in the domain
+
+Pydantic validation is not a replacement for domain invariants. Domain objects
+must remain correct when constructed directly, from tests, from another
+application adapter, or from any caller that bypasses the request models.
+Accordingly, the domain continues to enforce:
+
+- entity and value-object invariants on construction;
+- product/manufacturer relationship validity and immutable product snapshots;
+- order-wide currency consistency and rejection of conflicting snapshots for
+  the same product identifier;
+- aggregate ownership of order lines and correct total calculation;
+- lifecycle rules, including non-empty submission, permitted state transitions,
+  and prohibiting edits outside the draft state.
+
+Application services are responsible for mapping validated request data into
+domain objects. They should not move business rules into Pydantic validators,
+nor assume that successful request validation makes every domain operation
+valid. The domain remains the final authority and must reject an invalid
+operation independently.
