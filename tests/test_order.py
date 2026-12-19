@@ -253,9 +253,7 @@ def test_terminal_order_cannot_be_cancelled_again(
     "operation",
     ["add", "remove"],
 )
-def test_submitted_order_cannot_be_modified(
-    product: Product, operation: str
-) -> None:
+def test_submitted_order_cannot_be_modified(product: Product, operation: str) -> None:
     order = Order("order-1")
     order.add_product(product)
     order.submit()
