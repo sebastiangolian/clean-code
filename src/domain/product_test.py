@@ -10,15 +10,15 @@ ProductFactory = Callable[..., Product]
 
 
 def test_product_normalizes_text(make_product: ProductFactory) -> None:
-    data = make_product().model_dump() | {"product_id": " widget "}
+    data = make_product().model_dump() | {"id": " widget "}
 
-    assert Product.model_validate(data).product_id == "widget"
+    assert Product.model_validate(data).id == "widget"
 
 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"product_id": " "},
+        {"id": " "},
         {"name": ""},
         {"price": {"amount": "-1", "currency": "USD"}},
         {"manufacturer": "acme"},

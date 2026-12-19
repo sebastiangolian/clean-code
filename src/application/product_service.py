@@ -7,8 +7,8 @@ class ProductService:
         self._products = products
 
     def create(self, product: Product) -> Product:
-        if self._products.get(product.product_id) is not None:
-            raise AlreadyExistsError(f"product '{product.product_id}' already exists")
+        if self._products.get(product.id) is not None:
+            raise AlreadyExistsError(f"product '{product.id}' already exists")
         self._products.save(product)
         return product
 

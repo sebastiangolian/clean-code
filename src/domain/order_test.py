@@ -28,7 +28,7 @@ def draft(make_product: ProductFactory) -> Order:
 def test_new_order_is_empty_draft() -> None:
     order = Order(" order-1 ")
 
-    assert order.order_id == "order-1"
+    assert order.id == "order-1"
     assert order.status is OrderStatus.DRAFT
     assert order.items == ()
     assert order.currency is None
@@ -42,7 +42,7 @@ def test_order_id_must_not_be_empty() -> None:
 
 def test_order_id_cannot_be_changed() -> None:
     with pytest.raises(AttributeError):
-        cast(Any, Order("order-1")).order_id = "order-2"
+        cast(Any, Order("order-1")).id = "order-2"
 
 
 def test_add_item_merges_same_product_and_calculates_total(

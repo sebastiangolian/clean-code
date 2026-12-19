@@ -5,10 +5,10 @@ from domain.types import NonEmptyText
 
 
 class Product(Entity, StrictModel):
-    product_id: NonEmptyText
+    id: NonEmptyText
     name: NonEmptyText
     manufacturer: Manufacturer
     price: Money
 
     def _identity(self) -> object:
-        return self.product_id
+        return self.id

@@ -3,5 +3,5 @@ from domain.types import NonEmptyText
 
 
 class Manufacturer(StrictModel):
-    manufacturer_id: NonEmptyText
+    id: NonEmptyText
     name: NonEmptyText

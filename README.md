@@ -39,13 +39,15 @@ implementations, so storage can change without touching controllers or services.
 
 - `Product` is an immutable entity and aggregate root. `Entity` makes two
   instances equal when they have the same type and ID (`_identity()`).
+  Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
+  prefixed names such as `product_id` in its JSON.
 - `Manufacturer` is a value object describing the product; it has no lifecycle
   or repository of its own.
 - `Money` is a value object holding an amount and a currency. Adding amounts in
   different currencies raises `BusinessRuleError`.
 - `OrderItem` is an immutable value object: a snapshot of the product at the
   moment it was added, compared field by field.
-- `Order` is the aggregate root and an entity identified by `order_id`. It is a
+- `Order` is the aggregate root and an entity identified by `id`. It is a
   plain class, not a Pydantic model: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `total` is `Money`, or `None` while the order is empty.

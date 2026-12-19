@@ -19,10 +19,10 @@ class CreateProductRequest(StrictModel):
 
     def to_domain(self) -> Product:
         return Product(
-            product_id=self.product_id,
+            id=self.product_id,
             name=self.name,
             manufacturer=Manufacturer(
-                manufacturer_id=self.manufacturer.manufacturer_id,
+                id=self.manufacturer.manufacturer_id,
                 name=self.manufacturer.name,
             ),
             price=Money(amount=self.unit_price, currency=self.currency),
@@ -39,10 +39,10 @@ class ProductResponse(StrictModel):
     @classmethod
     def from_domain(cls, product: Product) -> ProductResponse:
         return cls(
-            product_id=product.product_id,
+            product_id=product.id,
             name=product.name,
             manufacturer=ManufacturerData(
-                manufacturer_id=product.manufacturer.manufacturer_id,
+                manufacturer_id=product.manufacturer.id,
                 name=product.manufacturer.name,
             ),
             unit_price=product.price.amount,

@@ -15,9 +15,9 @@ class OrderItem(StrictModel):
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderItem:
         return cls(
-            product_id=product.product_id,
+            product_id=product.id,
             product_name=product.name,
-            manufacturer_id=product.manufacturer.manufacturer_id,
+            manufacturer_id=product.manufacturer.id,
             manufacturer_name=product.manufacturer.name,
             quantity=quantity,
             unit_price=product.price,

@@ -55,7 +55,7 @@ class OrderResponse(StrictModel):
     @classmethod
     def from_domain(cls, order: Order) -> OrderResponse:
         return cls(
-            order_id=order.order_id,
+            order_id=order.id,
             status=order.status,
             currency=order.currency,
             total=order.total.amount if order.total else Decimal("0"),

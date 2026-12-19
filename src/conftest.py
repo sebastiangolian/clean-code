@@ -16,9 +16,9 @@ def make_product() -> Callable[..., Product]:
         currency: str = "USD",
     ) -> Product:
         return Product(
-            product_id=product_id,
+            id=product_id,
             name=name or product_id.title(),
-            manufacturer=Manufacturer(manufacturer_id="acme", name="Acme Ltd."),
+            manufacturer=Manufacturer(id="acme", name="Acme Ltd."),
             price=Money(amount=Decimal(price), currency=currency),
         )
 

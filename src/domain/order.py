@@ -24,7 +24,7 @@ class Order(Entity):
         order_id = order_id.strip()
         if not order_id:
             raise BusinessRuleError("an order id must not be empty")
-        self._order_id = order_id
+        self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
 
@@ -39,8 +39,8 @@ class Order(Entity):
         return order
 
     @property
-    def order_id(self) -> str:
-        return self._order_id
+    def id(self) -> str:
+        return self._id
 
     @property
     def status(self) -> OrderStatus:
@@ -70,7 +70,7 @@ class Order(Entity):
         index = self._find_item_index(product_id)
         if index is None:
             raise OrderItemNotFoundError(
-                f"order '{self._order_id}' has no item for product '{product_id}'"
+                f"order '{self._id}' has no item for product '{product_id}'"
             )
         del self._items[index]
 
@@ -89,7 +89,7 @@ class Order(Entity):
         self._status = OrderStatus.CANCELLED
 
     def _identity(self) -> object:
-        return self._order_id
+        return self._id
 
     def _ensure_editable(self) -> None:
         if self._status not in _EDITABLE_STATUSES:

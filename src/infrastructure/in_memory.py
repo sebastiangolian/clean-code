@@ -11,7 +11,7 @@ class InMemoryProductRepository:
         return self._products.get(product_id)
 
     def save(self, product: Product) -> None:
-        self._products[product.product_id] = product
+        self._products[product.id] = product
 
 
 class _OrderRecord(NamedTuple):
@@ -30,4 +30,4 @@ class InMemoryOrderRepository:
         return Order.restore(order_id, record.status, record.items)
 
     def save(self, order: Order) -> None:
-        self._orders[order.order_id] = _OrderRecord(order.status, order.items)
+        self._orders[order.id] = _OrderRecord(order.status, order.items)
