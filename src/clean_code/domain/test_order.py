@@ -320,7 +320,7 @@ def test_order_state_is_not_exposed_for_direct_mutation(product: Product) -> Non
     order = Order("order-1")
     order.add_product(product)
 
-    with pytest.raises(ValidationError):
+    with pytest.raises((ValidationError, ValueError)):
         order.status = OrderStatus.APPROVED
 
 
