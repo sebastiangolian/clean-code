@@ -5,7 +5,6 @@ from clean_code.base import MutableDomainModel
 from clean_code.domain.manufacturer import Manufacturer
 from pydantic import (
     BeforeValidator,
-    ConfigDict,
     Field,
     StrictInt,
     StrictStr,
@@ -56,11 +55,8 @@ PositiveQuantity = Annotated[
 ]
 
 
-class InputModel(MutableDomainModel):
-    model_config = ConfigDict(validate_default=True)
 
-
-class ProductInput(InputModel):
+class ProductInput(MutableDomainModel):
     product_id: NonEmptyString = Field(description="Stable product identifier.")
     name: NonEmptyString = Field(description="Non-empty product name.")
     manufacturer: Manufacturer = Field(
@@ -70,7 +66,7 @@ class ProductInput(InputModel):
     currency: CurrencyCode
 
 
-class OrderLineInput(InputModel):
+class OrderLineInput(MutableDomainModel):
     product_id: NonEmptyString
     product_name: NonEmptyString
     manufacturer_id: NonEmptyString
@@ -80,7 +76,7 @@ class OrderLineInput(InputModel):
     currency: CurrencyCode
 
 
-class OrderInput(InputModel):
+class OrderInput(MutableDomainModel):
     order_id: NonEmptyString = Field(description="Stable order identifier.")
     lines: list[OrderLineInput] = Field(
         default_factory=list,
