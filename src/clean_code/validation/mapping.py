@@ -1,4 +1,4 @@
-from clean_code.domain import Order, OrderLine, Product
+from clean_code.domain import Manufacturer, Order, OrderLine, Product
 from clean_code.validation.models import OrderInput, OrderLineInput, ProductInput
 
 
@@ -52,7 +52,7 @@ def order_to_domain(data: OrderInput) -> Order:
         product = Product(
             product_id=line.product_id,
             name=line.product_name,
-            manufacturer=ManufacturerSnapshot(
+            manufacturer=Manufacturer(
                 manufacturer_id=line.manufacturer_id,
                 name=line.manufacturer_name,
             ),
