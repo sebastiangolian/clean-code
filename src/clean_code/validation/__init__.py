@@ -1,8 +1,3 @@
-"""Input validation boundary and explicit domain mappings.
-
-Pydantic request models and mapping functions live outside the domain package;
-the domain remains independent of Pydantic and owns its business invariants.
-"""
 
 from clean_code.validation.mapping import (
     manufacturer_from_domain,
