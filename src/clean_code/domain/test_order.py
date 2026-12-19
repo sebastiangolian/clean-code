@@ -11,6 +11,7 @@ from clean_code.domain import (
     Product,
 )
 
+
 @pytest.fixture
 def manufacturer() -> Manufacturer:
     return Manufacturer("acme", "Acme Ltd.")
