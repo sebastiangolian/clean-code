@@ -29,7 +29,7 @@ infrastructure ──> application (implements its repository protocols)
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories. Orders are stored as plain records (status and lines) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Entities, value objects, the `Order` aggregate, and business rules. No framework or storage code. |
+| `domain` | Entities, value objects, the `Order` aggregate, and business rules. Uses Pydantic only to validate immutable values; no web framework or storage code. |
 | `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
 
 `create_app()` wires services to repositories and accepts other repository
@@ -41,8 +41,9 @@ implementations, so storage can change without touching controllers or services.
   instances equal when they have the same type and ID (`_identity()`).
 - `OrderLine` is an immutable value object: a snapshot of the product at the
   moment it was added, compared field by field.
-- `Order` is the aggregate root and an entity identified by `order_id`. Its lines
-  and status change only through its methods.
+- `Order` is the aggregate root and an entity identified by `order_id`. It is a
+  plain class, not a Pydantic model: its lines and status are private and change
+  only through `add_line()`, `remove_line()`, and the lifecycle methods.
 
 Rules enforced by the domain:
 
@@ -91,7 +92,7 @@ errors:
 
 | Status | Cause |
 | --- | --- |
-| `404` | Unknown product, order, or order line (`NotFoundError`). |
+| `404` | Unknown product or order (`NotFoundError`), or order line (`OrderLineNotFoundError`). |
 | `409` | Duplicate ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
 | `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
 

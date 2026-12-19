@@ -1,27 +1,19 @@
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
 
-from domain import Manufacturer, Product
+from domain import Product
 
-ACME = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
-
-
-def make_product(**changes: object) -> Product:
-    data = {
-        "product_id": "widget",
-        "name": "Widget",
-        "manufacturer": ACME,
-        "unit_price": Decimal("12.50"),
-        "currency": "USD",
-    }
-    return Product.model_validate(data | changes)
+ProductFactory = Callable[..., Product]
 
 
-def test_product_normalizes_text_and_currency() -> None:
-    product = make_product(product_id=" widget ", currency=" pln ")
+def test_product_normalizes_text_and_currency(make_product: ProductFactory) -> None:
+    data = make_product().model_dump() | {"product_id": " widget ", "currency": " pln "}
+
+    product = Product.model_validate(data)
 
     assert product.product_id == "widget"
     assert product.currency == "PLN"
@@ -41,11 +33,13 @@ def test_product_normalizes_text_and_currency() -> None:
         {"unexpected": True},
     ],
 )
-def test_product_rejects_invalid_data(changes: dict[str, object]) -> None:
+def test_product_rejects_invalid_data(
+    make_product: ProductFactory, changes: dict[str, object]
+) -> None:
     with pytest.raises(ValidationError):
-        make_product(**changes)
+        Product.model_validate(make_product().model_dump() | changes)
 
 
-def test_product_is_immutable() -> None:
+def test_product_is_immutable(make_product: ProductFactory) -> None:
     with pytest.raises(ValidationError):
         cast(Any, make_product()).name = "Changed"

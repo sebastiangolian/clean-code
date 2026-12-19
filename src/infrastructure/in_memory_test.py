@@ -1,23 +1,12 @@
-from decimal import Decimal
+from collections.abc import Callable
 
-from domain import Manufacturer, Order, OrderStatus, Product
-from infrastructure import (
-    InMemoryOrderRepository,
-    InMemoryProductRepository,
-)
+from domain import Order, OrderStatus, Product
+from infrastructure import InMemoryOrderRepository, InMemoryProductRepository
 
 
-def make_product() -> Product:
-    return Product(
-        product_id="widget",
-        name="Widget",
-        manufacturer=Manufacturer(manufacturer_id="acme", name="Acme Ltd."),
-        unit_price=Decimal("1"),
-        currency="USD",
-    )
-
-
-def test_product_repository_returns_saved_product() -> None:
+def test_product_repository_returns_saved_product(
+    make_product: Callable[..., Product],
+) -> None:
     repository = InMemoryProductRepository()
     product = make_product()
 
@@ -27,10 +16,12 @@ def test_product_repository_returns_saved_product() -> None:
     assert repository.get("missing") is None
 
 
-def test_order_repository_returns_saved_state() -> None:
+def test_order_repository_returns_saved_state(
+    make_product: Callable[..., Product],
+) -> None:
     repository = InMemoryOrderRepository()
-    order = Order(order_id="order-1")
-    order.add_product(make_product(), 2)
+    order = Order("order-1")
+    order.add_line(make_product(), 2)
     order.submit()
 
     repository.save(order)
@@ -44,7 +35,7 @@ def test_order_repository_returns_saved_state() -> None:
 
 def test_order_repository_ignores_changes_that_were_not_saved() -> None:
     repository = InMemoryOrderRepository()
-    repository.save(Order(order_id="order-1"))
+    repository.save(Order("order-1"))
 
     loaded = repository.get("order-1")
     assert loaded is not None

@@ -1,7 +1,7 @@
+from collections.abc import Callable
+
 import pytest
 from fastapi.testclient import TestClient
-
-from api import create_app
 
 
 def line_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
@@ -9,19 +9,11 @@ def line_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, 
 
 
 @pytest.fixture
-def client() -> TestClient:
-    client = TestClient(create_app())
+def client(
+    client: TestClient, product_payload: Callable[..., dict[str, object]]
+) -> TestClient:
     for product_id, currency in [("widget", "USD"), ("gadget", "USD"), ("euro", "EUR")]:
-        client.post(
-            "/products",
-            json={
-                "product_id": product_id,
-                "name": product_id.title(),
-                "manufacturer": {"manufacturer_id": "acme", "name": "Acme Ltd."},
-                "unit_price": "2.50",
-                "currency": currency,
-            },
-        )
+        client.post("/products", json=product_payload(product_id, currency=currency))
     client.post("/orders", json={"order_id": "order-1"})
     return client
 

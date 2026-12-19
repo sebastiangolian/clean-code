@@ -18,12 +18,12 @@ def create_order_router(service: OrderService) -> APIRouter:
 
     @router.post("/{order_id}/lines")
     def add_order_line(order_id: str, request: OrderLineRequest) -> OrderResponse:
-        order = service.add_product(order_id, request.product_id, request.quantity)
+        order = service.add_line(order_id, request.product_id, request.quantity)
         return OrderResponse.from_domain(order)
 
     @router.delete("/{order_id}/lines/{product_id}")
     def remove_order_line(order_id: str, product_id: str) -> OrderResponse:
-        return OrderResponse.from_domain(service.remove_product(order_id, product_id))
+        return OrderResponse.from_domain(service.remove_line(order_id, product_id))
 
     @router.post("/{order_id}/submit")
     def submit_order(order_id: str) -> OrderResponse:

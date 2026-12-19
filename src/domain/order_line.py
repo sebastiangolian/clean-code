@@ -32,8 +32,8 @@ class OrderLine(StrictModel):
         )
 
     def has_same_product_snapshot(self, other: OrderLine) -> bool:
-        snapshot = {"quantity"}
-        return self.model_dump(exclude=snapshot) == other.model_dump(exclude=snapshot)
+        ignored = {"quantity"}
+        return self.model_dump(exclude=ignored) == other.model_dump(exclude=ignored)
 
     @property
     def total(self) -> Decimal:

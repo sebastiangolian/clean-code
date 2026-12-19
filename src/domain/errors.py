@@ -8,3 +8,7 @@ class BusinessRuleError(DomainError):
 
 class InvalidOrderStateError(DomainError):
     pass
+
+
+class OrderLineNotFoundError(DomainError):
+    pass

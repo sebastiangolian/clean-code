@@ -1,4 +1,9 @@
-from domain.errors import BusinessRuleError, DomainError, InvalidOrderStateError
+from domain.errors import (
+    BusinessRuleError,
+    DomainError,
+    InvalidOrderStateError,
+    OrderLineNotFoundError,
+)
 from domain.manufacturer import Manufacturer
 from domain.order import Order
 from domain.order_line import OrderLine
@@ -12,6 +17,7 @@ __all__ = [
     "Manufacturer",
     "Order",
     "OrderLine",
+    "OrderLineNotFoundError",
     "OrderStatus",
     "Product",
 ]

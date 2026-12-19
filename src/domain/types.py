@@ -4,9 +4,9 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field, StrictInt, StrictStr
 
 
-def reject_binary_float(value: object) -> object:
+def reject_float_or_bool(value: object) -> object:
     if isinstance(value, (float, bool)):
-        raise ValueError("amount must be a decimal, not a binary float")
+        raise ValueError("amount must be a decimal, not a float or bool")
     return value
 
 
@@ -18,7 +18,7 @@ NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
 PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
 NonNegativeAmount = Annotated[
     Decimal,
-    BeforeValidator(reject_binary_float),
+    BeforeValidator(reject_float_or_bool),
     Field(ge=Decimal("0"), allow_inf_nan=False),
 ]
 CurrencyCode = Annotated[
