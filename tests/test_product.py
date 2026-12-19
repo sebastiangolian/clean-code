@@ -2,6 +2,7 @@
 
 from dataclasses import FrozenInstanceError
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 
@@ -64,9 +65,7 @@ def test_product_rejects_invalid_currency(
 
 def test_product_requires_manufacturer_instance() -> None:
     with pytest.raises(TypeError, match="manufacturer"):
-        Product(  # type: ignore[arg-type]
-            "widget", "Widget", "Acme", Decimal("1"), "USD"
-        )
+        Product("widget", "Widget", cast(Any, "Acme"), Decimal("1"), "USD")
 
 
 @pytest.mark.parametrize(
@@ -86,8 +85,12 @@ def test_product_rejects_invalid_field_types(
     currency: object,
 ) -> None:
     with pytest.raises(TypeError):
-        Product(  # type: ignore[arg-type]
-            product_id, name, manufacturer, price, currency
+        Product(
+            cast(Any, product_id),
+            cast(Any, name),
+            manufacturer,
+            cast(Any, price),
+            cast(Any, currency),
         )
 
 
