@@ -4,6 +4,7 @@ from typing import Annotated
 from clean_code.base import MutableDomainModel
 from pydantic import (
     BeforeValidator,
+    ConfigDict,
     Field,
     StrictInt,
     StrictStr,
@@ -55,7 +56,7 @@ PositiveQuantity = Annotated[
 
 
 class InputModel(MutableDomainModel):
-    model_config = {"validate_default": True}
+    model_config = ConfigDict(validate_default=True)
 
 
 class ManufacturerInput(InputModel):
