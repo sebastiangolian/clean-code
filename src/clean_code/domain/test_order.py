@@ -1,5 +1,3 @@
-"""Tests for the order aggregate and its lifecycle."""
-
 from decimal import Decimal
 from typing import Any, cast
 
