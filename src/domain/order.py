@@ -50,8 +50,10 @@ class Order(Entity, DomainModel):
             )
 
     def add_product(self, product: Product, quantity: int = 1) -> None:
+        self.add_line(OrderLine.from_product(product, quantity))
+
+    def add_line(self, new_line: OrderLine) -> None:
         self._ensure_draft()
-        new_line = OrderLine.from_product(product, quantity)
         if self._lines and new_line.currency != self.currency:
             raise ValueError("all products in an order must use the same currency")
 
@@ -61,7 +63,9 @@ class Order(Entity, DomainModel):
                     raise ValueError(
                         "a product identifier cannot have conflicting order data"
                     )
-                self._lines[index] = existing_line.with_added_quantity(quantity)
+                self._lines[index] = existing_line.with_added_quantity(
+                    new_line.quantity
+                )
                 return
 
         self._lines.append(new_line)

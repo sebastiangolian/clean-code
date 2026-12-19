@@ -1,15 +1,15 @@
 from fastapi import APIRouter, status
 
+from api.requests import AddOrderLineRequest, CreateOrderRequest
 from api.responses import OrderResponse
 from application import OrderService
-from validation import AddOrderLineInput, OrderInput
 
 
 def create_order_router(service: OrderService) -> APIRouter:
     router = APIRouter(prefix="/orders", tags=["orders"])
 
     @router.post("", status_code=status.HTTP_201_CREATED)
-    def create_order(request: OrderInput) -> OrderResponse:
+    def create_order(request: CreateOrderRequest) -> OrderResponse:
         order = service.create(request.to_domain())
         return OrderResponse.from_domain(order)
 
@@ -18,7 +18,7 @@ def create_order_router(service: OrderService) -> APIRouter:
         return OrderResponse.from_domain(service.get(order_id))
 
     @router.post("/{order_id}/lines")
-    def add_order_line(order_id: str, request: AddOrderLineInput) -> OrderResponse:
+    def add_order_line(order_id: str, request: AddOrderLineRequest) -> OrderResponse:
         order = service.add_product(order_id, request.product_id, request.quantity)
         return OrderResponse.from_domain(order)
 

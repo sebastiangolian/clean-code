@@ -21,14 +21,12 @@ Dependencies point inwards only:
 
 ```text
 api ────────────> application ──> domain
- └──> validation ───────────────> domain
 infrastructure ──> application (implements its repository protocols)
 ```
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | FastAPI routers: parse requests, call services, map errors to HTTP codes. No business rules. |
-| `validation` | Request models; `to_domain()` turns validated input into domain objects. |
+| `api` | FastAPI routers, request and response models, mapping of errors to HTTP codes. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories. Orders are stored as copies, so a change is persisted only by `save()`. |
 | `domain` | Entities, value objects, the `Order` aggregate, and business rules. No framework or storage code. |
@@ -64,18 +62,21 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
 Invalid transitions raise `InvalidOrderStateError`.
 
-Pydantic validates the shape of the data. Business rules such as one currency per
-order stay in `Order`, so they hold however the domain is called.
+Domain models are Pydantic models, so the API accepts and returns them directly
+where the shapes match (`Product`, `OrderLine`). Request models in `api/requests.py`
+exist only for shapes the domain does not have. Pydantic validates the shape of
+the data; business rules such as one currency per order stay in `Order`, so they
+hold however the domain is called.
 
 ## HTTP API
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |
-| `POST` | `/products` | `ProductInput` | `201` created product |
+| `POST` | `/products` | `Product` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
-| `POST` | `/orders` | `OrderInput` | `201` draft order, optionally with lines |
+| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `lines` of `OrderLine`) | `201` draft order |
 | `GET` | `/orders/{order_id}` | — | order |
-| `POST` | `/orders/{order_id}/lines` | `AddOrderLineInput` | order with a catalog product added |
+| `POST` | `/orders/{order_id}/lines` | `AddOrderLineRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
 | `DELETE` | `/orders/{order_id}/lines/{product_id}` | — | order without the line |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
