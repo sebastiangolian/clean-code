@@ -43,7 +43,7 @@ class Order:
 
     @property
     def lines(self) -> tuple[OrderLine, ...]:
-        """Return an immutable view of the order's lines."""
+        """Return an immutable snapshot of the order's lines."""
         return tuple(self._lines)
 
     @property
@@ -74,25 +74,11 @@ class Order:
 
         for index, existing_line in enumerate(self._lines):
             if existing_line.product_id == new_line.product_id:
-                if (
-                    existing_line.product_name != new_line.product_name
-                    or existing_line.manufacturer_id != new_line.manufacturer_id
-                    or existing_line.manufacturer_name != new_line.manufacturer_name
-                    or existing_line.unit_price != new_line.unit_price
-                    or existing_line.currency != new_line.currency
-                ):
+                if not existing_line.has_same_product_snapshot(new_line):
                     raise ValueError(
                         "a product identifier cannot have conflicting order data"
                     )
-                self._lines[index] = OrderLine(
-                    product_id=existing_line.product_id,
-                    product_name=existing_line.product_name,
-                    manufacturer_id=existing_line.manufacturer_id,
-                    manufacturer_name=existing_line.manufacturer_name,
-                    quantity=existing_line.quantity + new_line.quantity,
-                    unit_price=existing_line.unit_price,
-                    currency=existing_line.currency,
-                )
+                self._lines[index] = existing_line.with_added_quantity(quantity)
                 return
 
         self._lines.append(new_line)
@@ -122,9 +108,7 @@ class Order:
     def approve(self) -> None:
         """Approve an order that has been submitted."""
         if self._status is not OrderStatus.SUBMITTED:
-            raise InvalidOrderStateError(
-                "only a submitted order can be approved"
-            )
+            raise InvalidOrderStateError("only a submitted order can be approved")
         self._status = OrderStatus.APPROVED
 
     def cancel(self) -> None:
