@@ -11,6 +11,7 @@ from clean_code.validation.models import (
     ProductInput,
 )
 
+
 def test_manufacturer_input_strips_required_text() -> None:
     data = ManufacturerInput(manufacturer_id=" acme ", name=" Acme Ltd. ")
 
