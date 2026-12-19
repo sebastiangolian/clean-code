@@ -1,10 +1,16 @@
 # Domain module design
 
-## Scope
+## Scope and dependency direction
 
-The `clean_code.domain` package models the order, product, and manufacturer concepts.
-It contains business rules only: no database, web framework, filesystem, network,
-or other infrastructure dependencies.
+The project separates the business domain from structural validation of external
+input. The `clean_code.domain` package models manufacturers, products, order lines,
+and orders. It contains business rules only: no database, web framework, filesystem,
+network, or Pydantic dependency.
+
+The `clean_code.validation` package is an application boundary built with Pydantic
+v2. It validates incoming data and explicitly maps validated models to domain
+objects. Dependencies point inward: validation may use domain constructors in
+mapping code, but domain modules never import validation or Pydantic.
 
 ## Domain model and responsibilities
 
@@ -35,12 +41,14 @@ manufacturers. An order line captures the product and manufacturer identifiers p
 the commercial data at the time the line is created; it does not make the order depend
 on a live catalog lookup.
 
-## Initial invariants and boundaries
+## Domain invariants
 
 - Identifiers and required names are non-empty after whitespace normalization.
 - Monetary values use `Decimal`, never binary floating-point arithmetic; prices are
-  non-negative and currencies use a normalized ISO 4217-style three-letter code.
-- Quantities are positive integers.
+  non-negative and finite.
+- Quantities are positive integers; booleans are not valid quantities.
+- Currency strings are normalized to uppercase three-letter codes. The domain checks
+  the shape, not membership in the ISO 4217 registry.
 - All lines in one order use the same currency; mixed-currency totals are rejected
   rather than converted implicitly.
 - The order is the sole authority for adding/removing lines and calculating totals.
@@ -63,109 +71,37 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
   └──── cancel ─────────┴──── cancel ─────> CANCELLED
 ```
 
-## SOLID / Clean Code decisions
+## Input validation boundary (Pydantic v2)
 
-- **SRP:** manufacturer and product own their identity and validated data; order lines
-  own immutable commercial snapshots; `Order` owns the collection and lifecycle.
-- **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
-  stable identifiers. Descriptive and commercial fields do not redefine identity.
-- **OCP / DIP:** domain rules depend only on Python standard-library types and other
-  domain models. Persistence, transport, clocks, and external services are absent.
-- **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
-  are introduced without a genuine substitution boundary.
-- **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
-  can change its internal collection or status through the supported public API.
-- **Immutability:** manufacturer, product, and order-line objects are frozen value
-  snapshots. `Order` remains mutable because it is the lifecycle-owning aggregate.
-- **Determinism:** monetary calculations use `Decimal`; domain methods have no external
-  side effects.
+### Purpose and models
 
-## Implemented package and public API
+External request data is structurally validated in `clean_code.validation.models`.
+The package defines typed Pydantic `BaseModel` contracts:
 
-The design above is implemented in `src/clean_code/domain/`:
+| Model | Input contract |
+| --- | --- |
+| `ManufacturerInput` | Required manufacturer identifier and name. |
+| `ProductInput` | Product identifier, name, nested manufacturer, unit price, and currency. |
+| `OrderLineInput` | Product/manufacturer snapshot, positive quantity, unit price, and currency. |
+| `OrderInput` | Order identifier and optional initial lines; defaults to an empty list. |
 
-```text
-src/clean_code/domain/
-    __init__.py
-    manufacturer.py
-    product.py
-    order_line.py
-    order_status.py
-    order.py
-```
+Shared field types describe non-empty text, currency codes, non-negative monetary
+amounts, and positive strict integer quantities. The common model configuration
+strips surrounding whitespace, validates defaults, and rejects unknown fields.
 
-Import the supported domain types from the package-level API:
+Pydantic is responsible for input shape and basic structural constraints:
 
-```python
-from decimal import Decimal
+- required fields and non-empty strings;
+- strict text and integer types (in particular, booleans and numeric strings are
+  not accepted as quantities);
+- positive quantities;
+- finite, non-negative `Decimal` amounts, rejecting binary floats and booleans;
+- currency normalization to uppercase and three-letter format validation;
+- rejection of unrecognized fields.
 
-from clean_code.domain import (
-    InvalidOrderStateError,
-    Manufacturer,
-    Order,
-    OrderLine,
-    OrderStatus,
-    Product,
-)
-
-manufacturer = Manufacturer("acme", "Acme Ltd.")
-product = Product("widget-001", "Widget", manufacturer, Decimal("12.50"), "PLN")
-order = Order("order-2026-001")
-order.add_product(product, quantity=2)
-order.submit()
-order.approve()
-```
-
-The implementation validates identifiers and required text, enforces positive
-integer quantities (excluding booleans), and uses finite non-negative
-`Decimal` amounts. Currency codes are normalized to uppercase three-letter
-strings; the domain validates their shape, not membership in the ISO 4217
-registry. An order rejects mixed currencies and conflicting snapshots for the
-same product ID. Removing a missing product returns `False`; removing an
-existing line returns `True`.
-
-`Manufacturer`, `Product`, and `OrderLine` are frozen dataclasses.
-`Order` is the mutable aggregate root and exposes its lines as a tuple snapshot.
-Its lifecycle is represented by `OrderStatus`; invalid state operations raise
-`InvalidOrderStateError`.
-
-The module is covered by pytest tests for construction and validation, monetary
-calculations, line aggregation and removal, lifecycle transitions, terminal
-states, and interactions between manufacturers, products, and orders. Run the
-complete suite and configured quality checks from the repository root:
-
-```bash
-python -m pytest
-ruff check .
-ruff format .
-git diff --exit-code -- .
-mypy
-```
-
-The `ruff format .` command applies the formatter, and the following
-`git diff --exit-code -- .` command makes CI fail if formatting changed tracked
-files, displaying the exact diff for diagnosis. This matches the formatting step
-in `.github/workflows/ci.yml`. CI runs these checks on Python 3.15. This document
-describes the implemented module and its current public API, rather than a future
-implementation plan.
-
-
-## Input validation boundary
-
-External request data is validated in `clean_code.validation` with Pydantic v2.
-Its `BaseModel` types describe the shape of incoming manufacturer, product,
-order-line, and order data. This layer is responsible for:
-
-- parsing and checking input types (including strict integer quantities);
-- checking required fields, non-empty text, and rejecting unknown fields;
-- normalizing presentation-independent input formats such as whitespace and
-  three-letter uppercase currency codes;
-- applying basic value constraints needed to safely accept input, such as
-  positive quantities and finite, non-negative decimal amounts.
-
-The validation package does not import `clean_code.domain`, and the domain
-package does not import Pydantic. The boundary models are not domain entities
-and do not own business decisions.
+A currency's three-letter shape does not establish that it is an assigned ISO 4217
+code. Likewise, successful Pydantic validation does not imply that a requested
+operation is valid in the current order state.
 
 ### Responsibilities that remain in the domain
 
@@ -175,20 +111,111 @@ application adapter, or from any caller that bypasses the request models.
 Accordingly, the domain continues to enforce:
 
 - entity and value-object invariants on construction;
-- product/manufacturer relationship validity and immutable product snapshots;
+- valid manufacturer/product relationships and immutable product snapshots;
 - order-wide currency consistency and rejection of conflicting snapshots for
   the same product identifier;
 - aggregate ownership of order lines and correct total calculation;
 - lifecycle rules, including non-empty submission, permitted state transitions,
   and prohibiting edits outside the draft state.
 
-Application services are responsible for mapping validated request data into
-domain objects. They should not move business rules into Pydantic validators,
-nor assume that successful request validation makes every domain operation
-valid. The domain remains the final authority and must reject an invalid
-operation independently.
+Application services should not move these business rules into Pydantic validators,
+nor assume that successful request validation makes every domain operation valid.
+The domain remains the final authority and must reject an invalid operation
+independently.
 
+## Explicit mappings between boundary and domain
 
-## Explicit boundary mappings
+The conversion functions live in `clean_code.validation.mapping` and are re-exported
+from `clean_code.validation`. The `*_to_domain` functions create domain objects
+through their constructors. The reverse `*_from_domain` functions create validated
+input representations.
 
-Application services use the conversion functions in `clean_code.validation.mapping`: `manufacturer_to_domain`, `product_to_domain`, `order_line_to_domain`, and `order_to_domain`, with matching `*_from_domain` functions for reverse representations. The mapping layer delegates invariant checks to domain constructors and `Order.add_product`; it does not duplicate order-wide currency, duplicate-snapshot, or lifecycle rules. `OrderInput` is an order-creation contract: converting a domain order to input preserves its identifier and line snapshots but does not serialize lifecycle status. Converting that input back creates a new draft.
+For orders, `order_to_domain` reconstructs each product snapshot and passes it to
+`Order.add_product`. This intentionally reuses aggregate checks for currency
+consistency and conflicting snapshots instead of duplicating them in the mapper.
+`OrderInput` is an order-creation contract, not a complete serialization of order
+lifecycle state: converting an existing order to input preserves its ID and lines,
+but not its status. Mapping that input back creates a new draft.
+
+### Example: validate external data and map it into the domain
+
+```python
+from decimal import Decimal
+
+from clean_code.validation import ProductInput, product_to_domain
+
+payload = {
+    "product_id": "widget-001",
+    "name": "Widget",
+    "manufacturer": {"manufacturer_id": "acme", "name": "Acme Ltd."},
+    "unit_price": "12.50",
+    "currency": "pln",
+}
+
+request = ProductInput.model_validate(payload)
+product = product_to_domain(request)
+
+assert product.unit_price == Decimal("12.50")
+assert product.currency == "PLN"
+```
+
+Invalid input raises Pydantic's `ValidationError`. A structurally valid request
+may still fail during mapping or a later domain operation if it conflicts with
+existing aggregate state or business invariants.
+
+## SOLID / Clean Code decisions
+
+- **SRP:** manufacturer and product own their identity and validated data; order lines
+  own immutable commercial snapshots; `Order` owns the collection and lifecycle.
+- **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
+  stable identifiers. Descriptive and commercial fields do not redefine identity.
+- **DIP / dependency direction:** domain rules depend only on Python standard-library
+  types and other domain models. Pydantic is confined to the external input boundary.
+- **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
+  are introduced without a genuine substitution boundary.
+- **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
+  can change its internal collection or status through the supported public API.
+- **Immutability:** manufacturer, product, and order-line objects are frozen dataclass
+  snapshots. `Order` remains mutable because it is the lifecycle-owning aggregate.
+- **Determinism:** monetary calculations use `Decimal`; domain methods have no external
+  side effects.
+
+## Implemented package layout
+
+```text
+src/clean_code/
+├── __init__.py
+├── greetings.py
+├── test_greetings.py
+├── domain/
+│   ├── __init__.py
+│   ├── manufacturer.py
+│   ├── test_manufacturer.py
+│   ├── product.py
+│   ├── test_product.py
+│   ├── order_line.py
+│   ├── test_order_line.py
+│   ├── order_status.py
+│   ├── order.py
+│   └── test_order.py
+└── validation/
+    ├── __init__.py
+    ├── models.py
+    ├── test_models.py
+    ├── mapping.py
+    └── test_mapping.py
+```
+
+Tests follow the `test_*.py` convention and are colocated with the modules they
+exercise. Pytest is configured to discover tests under `src/clean_code`; Ruff and
+strict mypy checks target the same tree. Run the checks from the repository root:
+
+```bash
+python -m pytest src/clean_code
+ruff check src/clean_code
+ruff format --check src/clean_code
+mypy src/clean_code
+```
+
+GitHub Actions runs these checks on Python 3.15. This document describes the
+implemented modules and public API, rather than a future implementation plan.
