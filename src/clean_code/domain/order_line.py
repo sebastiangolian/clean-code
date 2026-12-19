@@ -4,7 +4,6 @@ from decimal import Decimal
 
 from clean_code.domain.product import Product
 
-
 @dataclass(frozen=True, slots=True)
 class OrderLine:
 
