@@ -1,20 +1,17 @@
 from decimal import Decimal
-from typing import Annotated
 
-from pydantic import BeforeValidator, Field, StrictInt, StrictStr, TypeAdapter
+from pydantic import InstanceOf, TypeAdapter
 
 from clean_code.base import DomainModel
-from clean_code.domain.product import Product, require_decimal
+from clean_code.domain.product import Product
+from clean_code.domain.types import (
+    CurrencySnapshot,
+    NonEmptyText,
+    NonNegativeAmount,
+    PositiveQuantity,
+)
 
-NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
-PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
-NonNegativeAmount = Annotated[
-    Decimal,
-    BeforeValidator(require_decimal),
-    Field(ge=Decimal("0"), allow_inf_nan=False),
-]
-NormalizedCurrency = Annotated[StrictStr, Field(pattern=r"^[A-Z]{3}$")]
-
+_product_adapter = TypeAdapter(InstanceOf[Product])
 _quantity_adapter = TypeAdapter(PositiveQuantity)
 
 
@@ -25,20 +22,19 @@ class OrderLine(DomainModel):
     manufacturer_name: NonEmptyText
     quantity: PositiveQuantity
     unit_price: NonNegativeAmount
-    currency: NormalizedCurrency
+    currency: CurrencySnapshot
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderLine:
-        if not isinstance(product, Product):
-            raise TypeError("product must be a Product")
+        validated_product = _product_adapter.validate_python(product)
         return cls(
-            product_id=product.product_id,
-            product_name=product.name,
-            manufacturer_id=product.manufacturer.manufacturer_id,
-            manufacturer_name=product.manufacturer.name,
+            product_id=validated_product.product_id,
+            product_name=validated_product.name,
+            manufacturer_id=validated_product.manufacturer.manufacturer_id,
+            manufacturer_name=validated_product.manufacturer.name,
             quantity=quantity,
-            unit_price=product.unit_price,
-            currency=product.currency,
+            unit_price=validated_product.unit_price,
+            currency=validated_product.currency,
         )
 
     def with_added_quantity(self, quantity: int) -> OrderLine:
