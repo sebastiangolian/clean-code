@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 from pydantic import ValidationError
 
@@ -23,7 +25,7 @@ def test_domain_model_strips_whitespace_and_is_frozen() -> None:
 
 def test_domain_model_forbids_extra_fields() -> None:
     with pytest.raises(ValidationError, match="extra_forbidden"):
-        FrozenExample(value="value", unexpected=True)
+        cast(Any, FrozenExample)(value="value", unexpected=True)
 
 
 def test_mutable_domain_model_validates_assignment() -> None:
@@ -34,12 +36,12 @@ def test_mutable_domain_model_validates_assignment() -> None:
     assert model.value == "changed"
 
     with pytest.raises(ValidationError):
-        model.value = 123
+        cast(Any, model).value = 123
 
 
 def test_mutable_domain_model_forbids_extra_fields() -> None:
     with pytest.raises(ValidationError, match="extra_forbidden"):
-        MutableExample(value="value", unexpected=True)
+        cast(Any, MutableExample)(value="value", unexpected=True)
 
 
 def test_domain_model_rejects_missing_fields() -> None:
@@ -51,6 +53,6 @@ def test_domain_model_rejects_invalid_assignment_without_changing_value() -> Non
     model = MutableExample(value="initial")
 
     with pytest.raises(ValidationError):
-        model.value = 123  # type: ignore[assignment]
+        cast(Any, model).value = 123
 
     assert model.value == "initial"
