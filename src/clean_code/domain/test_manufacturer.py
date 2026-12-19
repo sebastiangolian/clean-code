@@ -10,8 +10,6 @@ from clean_code.domain import Manufacturer
     ("manufacturer_id", "name"),
     [("acme", "Acme Ltd."), ("  acme-2  ", "  Example Corp  ")],
 )
-
-
 def test_manufacturer_accepts_and_normalizes_valid_data(
     manufacturer_id: str, name: str
 ) -> None:
@@ -37,23 +35,17 @@ def test_manufacturer_rejects_empty_name(name: str) -> None:
     ("manufacturer_id", "name"),
     [(1, "Acme"), ("acme", None)],
 )
-
-
 def test_manufacturer_rejects_non_string_fields(
     manufacturer_id: object, name: object
 ) -> None:
     with pytest.raises(ValidationError):
         Manufacturer(cast(Any, manufacturer_id), cast(Any, name))
-
-
 def test_manufacturer_identity_is_based_on_identifier() -> None:
     first = Manufacturer("acme", "Acme Ltd.")
     renamed = Manufacturer("acme", "Acme Incorporated")
 
     assert first == renamed
     assert hash(first) == hash(renamed)
-
-
 def test_manufacturer_is_immutable() -> None:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
 
@@ -75,8 +67,6 @@ def test_manufacturer_rejects_missing_or_extra_fields(
 ) -> None:
     with pytest.raises(ValidationError):
         Manufacturer.model_validate(payload)
-
-
 def test_manufacturer_model_dump_round_trip() -> None:
     manufacturer = Manufacturer(" acme ", " Acme Ltd. ")
 
