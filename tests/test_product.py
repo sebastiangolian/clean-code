@@ -34,9 +34,7 @@ def test_product_rejects_empty_identifier(
 
 
 @pytest.mark.parametrize("name", ["", " ", "\n"])
-def test_product_rejects_empty_name(
-    manufacturer: Manufacturer, name: str
-) -> None:
+def test_product_rejects_empty_name(manufacturer: Manufacturer, name: str) -> None:
     with pytest.raises(ValueError, match="name"):
         Product("widget", name, manufacturer, Decimal("1"), "USD")
 
@@ -73,8 +71,12 @@ def test_product_requires_manufacturer_instance() -> None:
 
 @pytest.mark.parametrize(
     ("product_id", "name", "price", "currency"),
-    [(1, "Widget", Decimal("1"), "USD"), ("widget", None, Decimal("1"), "USD"),
-     ("widget", "Widget", "1.00", "USD"), ("widget", "Widget", Decimal("1"), 123)],
+    [
+        (1, "Widget", Decimal("1"), "USD"),
+        ("widget", None, Decimal("1"), "USD"),
+        ("widget", "Widget", "1.00", "USD"),
+        ("widget", "Widget", Decimal("1"), 123),
+    ],
 )
 def test_product_rejects_invalid_field_types(
     manufacturer: Manufacturer,
