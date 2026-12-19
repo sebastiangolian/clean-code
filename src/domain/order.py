@@ -5,9 +5,9 @@ from base import Entity
 from domain.errors import (
     BusinessRuleError,
     InvalidOrderStateError,
-    OrderLineNotFoundError,
+    OrderItemNotFoundError,
 )
-from domain.order_line import OrderLine
+from domain.order_item import OrderItem
 from domain.order_status import OrderStatus
 from domain.product import Product
 
@@ -18,16 +18,16 @@ class Order(Entity):
         if not order_id:
             raise BusinessRuleError("an order id must not be empty")
         self._order_id = order_id
-        self._lines: list[OrderLine] = []
+        self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
 
     @classmethod
     def restore(
-        cls, order_id: str, status: OrderStatus, lines: Iterable[OrderLine]
+        cls, order_id: str, status: OrderStatus, items: Iterable[OrderItem]
     ) -> Order:
         order = cls(order_id)
-        for line in lines:
-            order._merge_line(line)
+        for item in items:
+            order._merge_item(item)
         order._status = status
         return order
 
@@ -40,33 +40,33 @@ class Order(Entity):
         return self._status
 
     @property
-    def lines(self) -> tuple[OrderLine, ...]:
-        return tuple(self._lines)
+    def items(self) -> tuple[OrderItem, ...]:
+        return tuple(self._items)
 
     @property
     def currency(self) -> str | None:
-        return self._lines[0].currency if self._lines else None
+        return self._items[0].currency if self._items else None
 
     @property
     def total(self) -> Decimal:
-        return sum((line.total for line in self._lines), start=Decimal("0"))
+        return sum((item.total for item in self._items), start=Decimal("0"))
 
-    def add_line(self, product: Product, quantity: int = 1) -> None:
+    def add_item(self, product: Product, quantity: int = 1) -> None:
         self._ensure_draft()
-        self._merge_line(OrderLine.from_product(product, quantity))
+        self._merge_item(OrderItem.from_product(product, quantity))
 
-    def remove_line(self, product_id: str) -> None:
+    def remove_item(self, product_id: str) -> None:
         self._ensure_draft()
-        index = self._find_line_index(product_id)
+        index = self._find_item_index(product_id)
         if index is None:
-            raise OrderLineNotFoundError(
-                f"order '{self._order_id}' has no line for product '{product_id}'"
+            raise OrderItemNotFoundError(
+                f"order '{self._order_id}' has no item for product '{product_id}'"
             )
-        del self._lines[index]
+        del self._items[index]
 
     def submit(self) -> None:
         self._ensure_draft()
-        if not self._lines:
+        if not self._items:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         self._status = OrderStatus.SUBMITTED
 
@@ -91,32 +91,32 @@ class Order(Entity):
                 f"order cannot be modified while status is '{self._status.value}'"
             )
 
-    def _merge_line(self, line: OrderLine) -> None:
-        self._ensure_same_currency(line)
-        index = self._find_line_index(line.product_id)
+    def _merge_item(self, item: OrderItem) -> None:
+        self._ensure_same_currency(item)
+        index = self._find_item_index(item.product_id)
         if index is None:
-            self._lines.append(line)
+            self._items.append(item)
             return
 
-        existing = self._lines[index]
-        if not existing.has_same_product_snapshot(line):
+        existing = self._items[index]
+        if not existing.has_same_product_snapshot(item):
             raise BusinessRuleError(
                 "a product identifier cannot have conflicting order data"
             )
-        self._lines[index] = existing.with_added_quantity(line.quantity)
+        self._items[index] = existing.with_added_quantity(item.quantity)
 
-    def _ensure_same_currency(self, line: OrderLine) -> None:
-        if self._lines and line.currency != self.currency:
+    def _ensure_same_currency(self, item: OrderItem) -> None:
+        if self._items and item.currency != self.currency:
             raise BusinessRuleError(
                 "all products in an order must use the same currency"
             )
 
-    def _find_line_index(self, product_id: str) -> int | None:
+    def _find_item_index(self, product_id: str) -> int | None:
         return next(
             (
                 index
-                for index, line in enumerate(self._lines)
-                if line.product_id == product_id
+                for index, item in enumerate(self._items)
+                if item.product_id == product_id
             ),
             None,
         )

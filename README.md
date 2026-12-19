@@ -28,7 +28,7 @@ infrastructure ──> application (implements its repository protocols)
 | --- | --- |
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories. Orders are stored as plain records (status and lines) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
+| `infrastructure` | In-memory repositories. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
 | `domain` | Entities, value objects, the `Order` aggregate, and business rules. Uses Pydantic only to validate immutable values; no web framework or storage code. |
 | `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
 
@@ -39,15 +39,15 @@ implementations, so storage can change without touching controllers or services.
 
 - `Manufacturer` and `Product` are immutable entities. `Entity` makes two
   instances equal when they have the same type and ID (`_identity()`).
-- `OrderLine` is an immutable value object: a snapshot of the product at the
+- `OrderItem` is an immutable value object: a snapshot of the product at the
   moment it was added, compared field by field.
 - `Order` is the aggregate root and an entity identified by `order_id`. It is a
-  plain class, not a Pydantic model: its lines and status are private and change
-  only through `add_line()`, `remove_line()`, and the lifecycle methods.
+  plain class, not a Pydantic model: its items and status are private and change
+  only through `add_item()`, `remove_item()`, and the lifecycle methods.
 
 Rules enforced by the domain:
 
-- All lines in an order use one currency.
+- All items in an order use one currency.
 - Adding a product again increases its quantity; different data under the same
   product ID is rejected.
 - Quantities are positive integers; prices are finite, non-negative `Decimal`
@@ -68,7 +68,7 @@ rules.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
-clients can send only the fields a request declares. Order lines are requested by
+clients can send only the fields a request declares. Order items are requested by
 `product_id` and `quantity`; product names, manufacturers, and prices always come
 from the catalog. Pydantic validates the shape of the data; business rules such as
 one currency per order stay in `Order`, so they hold however the domain is called.
@@ -79,10 +79,10 @@ one currency per order stay in `Order`, so they hold however the domain is calle
 | --- | --- | --- | --- |
 | `POST` | `/products` | `CreateProductRequest` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
-| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `lines` of `product_id` + `quantity`) | `201` draft order with catalog products |
+| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `items` of `product_id` + `quantity`) | `201` draft order with catalog products |
 | `GET` | `/orders/{order_id}` | — | order |
-| `POST` | `/orders/{order_id}/lines` | `OrderLineRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
-| `DELETE` | `/orders/{order_id}/lines/{product_id}` | — | order without the line |
+| `POST` | `/orders/{order_id}/items` | `OrderItemRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
+| `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
 Amounts are sent and returned as decimal strings such as `"12.50"`. Application
@@ -92,7 +92,7 @@ errors:
 
 | Status | Cause |
 | --- | --- |
-| `404` | Unknown product or order (`NotFoundError`), or order line (`OrderLineNotFoundError`). |
+| `404` | Unknown product or order (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
 | `409` | Duplicate ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
 | `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
 

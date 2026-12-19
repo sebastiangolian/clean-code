@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-def line_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
+def item_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
     return {"product_id": product_id, "quantity": quantity}
 
 
@@ -27,19 +27,19 @@ def test_create_order_returns_empty_draft(client: TestClient) -> None:
         "status": "draft",
         "currency": None,
         "total": "0",
-        "lines": [],
+        "items": [],
     }
 
 
-def test_create_order_with_initial_lines(client: TestClient) -> None:
+def test_create_order_with_initial_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
-        json={"order_id": "order-2", "lines": [line_payload("gadget")]},
+        json={"order_id": "order-2", "items": [item_payload("gadget")]},
     )
 
     assert response.status_code == 201
     assert response.json()["total"] == "2.50"
-    assert response.json()["lines"][0]["product_id"] == "gadget"
+    assert response.json()["items"][0]["product_id"] == "gadget"
 
 
 def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> None:
@@ -47,7 +47,7 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
         "/orders",
         json={
             "order_id": "order-2",
-            "lines": [line_payload("widget"), line_payload("euro")],
+            "items": [item_payload("widget"), item_payload("euro")],
         },
     )
 
@@ -67,57 +67,57 @@ def test_get_unknown_order_returns_404(client: TestClient) -> None:
     assert client.get("/orders/missing").status_code == 404
 
 
-def test_add_line_uses_catalog_product(client: TestClient) -> None:
+def test_add_item_uses_catalog_product(client: TestClient) -> None:
     response = client.post(
-        "/orders/order-1/lines", json={"product_id": "widget", "quantity": 2}
+        "/orders/order-1/items", json={"product_id": "widget", "quantity": 2}
     )
 
     assert response.status_code == 200
     body = response.json()
     assert body["currency"] == "USD"
     assert body["total"] == "5.00"
-    assert body["lines"][0]["total"] == "5.00"
+    assert body["items"][0]["total"] == "5.00"
     assert client.get("/orders/order-1").json() == body
 
 
-def test_add_line_defaults_quantity_to_one(client: TestClient) -> None:
-    response = client.post("/orders/order-1/lines", json={"product_id": "widget"})
+def test_add_item_defaults_quantity_to_one(client: TestClient) -> None:
+    response = client.post("/orders/order-1/items", json={"product_id": "widget"})
 
-    assert response.json()["lines"][0]["quantity"] == 1
+    assert response.json()["items"][0]["quantity"] == 1
 
 
 def test_add_unknown_product_returns_404(client: TestClient) -> None:
-    response = client.post("/orders/order-1/lines", json={"product_id": "missing"})
+    response = client.post("/orders/order-1/items", json={"product_id": "missing"})
 
     assert response.status_code == 404
 
 
 @pytest.mark.parametrize("quantity", [0, -1, True, "2"])
-def test_add_line_rejects_invalid_quantity(
+def test_add_item_rejects_invalid_quantity(
     client: TestClient, quantity: object
 ) -> None:
     response = client.post(
-        "/orders/order-1/lines", json={"product_id": "widget", "quantity": quantity}
+        "/orders/order-1/items", json={"product_id": "widget", "quantity": quantity}
     )
 
     assert response.status_code == 422
 
 
-def test_remove_line_returns_updated_order(client: TestClient) -> None:
-    client.post("/orders/order-1/lines", json={"product_id": "widget"})
+def test_remove_item_returns_updated_order(client: TestClient) -> None:
+    client.post("/orders/order-1/items", json={"product_id": "widget"})
 
-    response = client.delete("/orders/order-1/lines/widget")
+    response = client.delete("/orders/order-1/items/widget")
 
     assert response.status_code == 200
-    assert response.json()["lines"] == []
+    assert response.json()["items"] == []
 
 
-def test_remove_missing_line_returns_404(client: TestClient) -> None:
-    assert client.delete("/orders/order-1/lines/widget").status_code == 404
+def test_remove_missing_item_returns_404(client: TestClient) -> None:
+    assert client.delete("/orders/order-1/items/widget").status_code == 404
 
 
 def test_order_lifecycle(client: TestClient) -> None:
-    client.post("/orders/order-1/lines", json={"product_id": "widget"})
+    client.post("/orders/order-1/items", json={"product_id": "widget"})
 
     assert client.post("/orders/order-1/submit").json()["status"] == "submitted"
     assert client.post("/orders/order-1/approve").json()["status"] == "approved"
@@ -135,35 +135,35 @@ def test_submit_empty_order_returns_409(client: TestClient) -> None:
 
 
 def test_editing_submitted_order_returns_409(client: TestClient) -> None:
-    client.post("/orders/order-1/lines", json={"product_id": "widget"})
+    client.post("/orders/order-1/items", json={"product_id": "widget"})
     client.post("/orders/order-1/submit")
 
-    response = client.post("/orders/order-1/lines", json={"product_id": "widget"})
+    response = client.post("/orders/order-1/items", json={"product_id": "widget"})
 
     assert response.status_code == 409
 
 
-def test_create_order_merges_repeated_lines(client: TestClient) -> None:
+def test_create_order_merges_repeated_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
         json={
             "order_id": "order-2",
-            "lines": [line_payload(quantity=2), line_payload()],
+            "items": [item_payload(quantity=2), item_payload()],
         },
     )
 
     assert response.status_code == 201
-    assert [line["quantity"] for line in response.json()["lines"]] == [3]
+    assert [item["quantity"] for item in response.json()["items"]] == [3]
     assert response.json()["total"] == "7.50"
 
 
 @pytest.mark.parametrize("quantity", [0, True, "2"])
-def test_create_order_rejects_invalid_line_quantity(
+def test_create_order_rejects_invalid_item_quantity(
     client: TestClient, quantity: object
 ) -> None:
     response = client.post(
         "/orders",
-        json={"order_id": "order-2", "lines": [line_payload(quantity=quantity)]},
+        json={"order_id": "order-2", "items": [item_payload(quantity=quantity)]},
     )
 
     assert response.status_code == 422
@@ -171,7 +171,7 @@ def test_create_order_rejects_invalid_line_quantity(
 
 def test_create_order_with_unknown_product_returns_404(client: TestClient) -> None:
     response = client.post(
-        "/orders", json={"order_id": "order-2", "lines": [line_payload("missing")]}
+        "/orders", json={"order_id": "order-2", "items": [item_payload("missing")]}
     )
 
     assert response.status_code == 404
@@ -179,8 +179,8 @@ def test_create_order_with_unknown_product_returns_404(client: TestClient) -> No
 
 
 def test_create_order_rejects_client_supplied_price(client: TestClient) -> None:
-    line = line_payload() | {"unit_price": "0.00"}
+    item = item_payload() | {"unit_price": "0.00"}
 
-    response = client.post("/orders", json={"order_id": "order-2", "lines": [line]})
+    response = client.post("/orders", json={"order_id": "order-2", "items": [item]})
 
     assert response.status_code == 422

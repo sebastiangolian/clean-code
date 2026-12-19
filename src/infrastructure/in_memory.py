@@ -1,6 +1,6 @@
 from typing import NamedTuple
 
-from domain import Order, OrderLine, OrderStatus, Product
+from domain import Order, OrderItem, OrderStatus, Product
 
 
 class InMemoryProductRepository:
@@ -16,7 +16,7 @@ class InMemoryProductRepository:
 
 class _OrderRecord(NamedTuple):
     status: OrderStatus
-    lines: tuple[OrderLine, ...]
+    items: tuple[OrderItem, ...]
 
 
 class InMemoryOrderRepository:
@@ -27,7 +27,7 @@ class InMemoryOrderRepository:
         record = self._orders.get(order_id)
         if record is None:
             return None
-        return Order.restore(order_id, record.status, record.lines)
+        return Order.restore(order_id, record.status, record.items)
 
     def save(self, order: Order) -> None:
-        self._orders[order.order_id] = _OrderRecord(order.status, order.lines)
+        self._orders[order.order_id] = _OrderRecord(order.status, order.items)

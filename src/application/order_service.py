@@ -7,7 +7,7 @@ from application.repositories import OrderRepository, ProductRepository
 from domain import Order
 
 
-class RequestedLine(NamedTuple):
+class RequestedItem(NamedTuple):
     product_id: str
     quantity: int
 
@@ -17,13 +17,13 @@ class OrderService:
         self._orders = orders
         self._products = products
 
-    def create(self, order_id: str, lines: Iterable[RequestedLine] = ()) -> Order:
+    def create(self, order_id: str, items: Iterable[RequestedItem] = ()) -> Order:
         if self._orders.get(order_id) is not None:
             raise AlreadyExistsError(f"order '{order_id}' already exists")
         order = Order(order_id)
-        for line in lines:
-            order.add_line(
-                require_product(self._products, line.product_id), line.quantity
+        for item in items:
+            order.add_item(
+                require_product(self._products, item.product_id), item.quantity
             )
         self._orders.save(order)
         return order
@@ -34,16 +34,16 @@ class OrderService:
             raise NotFoundError(f"order '{order_id}' was not found")
         return order
 
-    def add_line(self, order_id: str, product_id: str, quantity: int) -> Order:
+    def add_item(self, order_id: str, product_id: str, quantity: int) -> Order:
         return self._change(
             order_id,
-            lambda order: order.add_line(
+            lambda order: order.add_item(
                 require_product(self._products, product_id), quantity
             ),
         )
 
-    def remove_line(self, order_id: str, product_id: str) -> Order:
-        return self._change(order_id, lambda order: order.remove_line(product_id))
+    def remove_item(self, order_id: str, product_id: str) -> Order:
+        return self._change(order_id, lambda order: order.remove_item(product_id))
 
     def submit(self, order_id: str) -> Order:
         return self._change(order_id, Order.submit)

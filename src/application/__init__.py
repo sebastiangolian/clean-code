@@ -3,7 +3,7 @@ from application.errors import (
     ApplicationError,
     NotFoundError,
 )
-from application.order_service import OrderService, RequestedLine
+from application.order_service import OrderService, RequestedItem
 from application.product_service import ProductService
 from application.repositories import OrderRepository, ProductRepository
 
@@ -15,5 +15,5 @@ __all__ = [
     "OrderService",
     "ProductRepository",
     "ProductService",
-    "RequestedLine",
+    "RequestedItem",
 ]

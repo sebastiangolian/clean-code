@@ -21,7 +21,7 @@ def test_order_repository_returns_saved_state(
 ) -> None:
     repository = InMemoryOrderRepository()
     order = Order("order-1")
-    order.add_line(make_product(), 2)
+    order.add_item(make_product(), 2)
     order.submit()
 
     repository.save(order)
@@ -29,7 +29,7 @@ def test_order_repository_returns_saved_state(
 
     assert stored is not None
     assert stored.status is OrderStatus.SUBMITTED
-    assert stored.lines == order.lines
+    assert stored.items == order.items
     assert repository.get("missing") is None
 
 

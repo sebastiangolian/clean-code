@@ -2,26 +2,26 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from application import RequestedLine
+from application import RequestedItem
 from base import StrictModel
-from domain import Order, OrderLine, OrderStatus
+from domain import Order, OrderItem, OrderStatus
 from domain.types import NonEmptyText, PositiveQuantity
 
 
-class OrderLineRequest(StrictModel):
+class OrderItemRequest(StrictModel):
     product_id: NonEmptyText
     quantity: PositiveQuantity = 1
 
-    def to_requested_line(self) -> RequestedLine:
-        return RequestedLine(product_id=self.product_id, quantity=self.quantity)
+    def to_requested_item(self) -> RequestedItem:
+        return RequestedItem(product_id=self.product_id, quantity=self.quantity)
 
 
 class CreateOrderRequest(StrictModel):
     order_id: NonEmptyText
-    lines: list[OrderLineRequest] = Field(default_factory=list)
+    items: list[OrderItemRequest] = Field(default_factory=list)
 
 
-class OrderLineResponse(StrictModel):
+class OrderItemResponse(StrictModel):
     product_id: str
     product_name: str
     manufacturer_id: str
@@ -32,16 +32,16 @@ class OrderLineResponse(StrictModel):
     total: Decimal
 
     @classmethod
-    def from_domain(cls, line: OrderLine) -> OrderLineResponse:
+    def from_domain(cls, item: OrderItem) -> OrderItemResponse:
         return cls(
-            product_id=line.product_id,
-            product_name=line.product_name,
-            manufacturer_id=line.manufacturer_id,
-            manufacturer_name=line.manufacturer_name,
-            quantity=line.quantity,
-            unit_price=line.unit_price,
-            currency=line.currency,
-            total=line.total,
+            product_id=item.product_id,
+            product_name=item.product_name,
+            manufacturer_id=item.manufacturer_id,
+            manufacturer_name=item.manufacturer_name,
+            quantity=item.quantity,
+            unit_price=item.unit_price,
+            currency=item.currency,
+            total=item.total,
         )
 
 
@@ -50,7 +50,7 @@ class OrderResponse(StrictModel):
     status: OrderStatus
     currency: str | None
     total: Decimal
-    lines: list[OrderLineResponse]
+    items: list[OrderItemResponse]
 
     @classmethod
     def from_domain(cls, order: Order) -> OrderResponse:
@@ -59,5 +59,5 @@ class OrderResponse(StrictModel):
             status=order.status,
             currency=order.currency,
             total=order.total,
-            lines=[OrderLineResponse.from_domain(line) for line in order.lines],
+            items=[OrderItemResponse.from_domain(item) for item in order.items],
         )

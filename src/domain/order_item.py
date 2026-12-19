@@ -5,7 +5,7 @@ from domain.product import Product
 from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount, PositiveQuantity
 
 
-class OrderLine(StrictModel):
+class OrderItem(StrictModel):
     product_id: NonEmptyText
     product_name: NonEmptyText
     manufacturer_id: NonEmptyText
@@ -15,7 +15,7 @@ class OrderLine(StrictModel):
     currency: CurrencyCode
 
     @classmethod
-    def from_product(cls, product: Product, quantity: int = 1) -> OrderLine:
+    def from_product(cls, product: Product, quantity: int = 1) -> OrderItem:
         return cls(
             product_id=product.product_id,
             product_name=product.name,
@@ -26,12 +26,12 @@ class OrderLine(StrictModel):
             currency=product.currency,
         )
 
-    def with_added_quantity(self, quantity: int) -> OrderLine:
+    def with_added_quantity(self, quantity: int) -> OrderItem:
         return self.model_validate(
             self.model_dump() | {"quantity": self.quantity + quantity}
         )
 
-    def has_same_product_snapshot(self, other: OrderLine) -> bool:
+    def has_same_product_snapshot(self, other: OrderItem) -> bool:
         ignored = {"quantity"}
         return self.model_dump(exclude=ignored) == other.model_dump(exclude=ignored)
 

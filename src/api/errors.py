@@ -4,13 +4,13 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from application import AlreadyExistsError, NotFoundError
-from domain import BusinessRuleError, InvalidOrderStateError, OrderLineNotFoundError
+from domain import BusinessRuleError, InvalidOrderStateError, OrderItemNotFoundError
 
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(NotFoundError, _respond_with(status.HTTP_404_NOT_FOUND))
     app.add_exception_handler(
-        OrderLineNotFoundError, _respond_with(status.HTTP_404_NOT_FOUND)
+        OrderItemNotFoundError, _respond_with(status.HTTP_404_NOT_FOUND)
     )
     app.add_exception_handler(
         AlreadyExistsError, _respond_with(status.HTTP_409_CONFLICT)

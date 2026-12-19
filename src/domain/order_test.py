@@ -9,7 +9,7 @@ from domain import (
     BusinessRuleError,
     InvalidOrderStateError,
     Order,
-    OrderLineNotFoundError,
+    OrderItemNotFoundError,
     OrderStatus,
     Product,
 )
@@ -20,7 +20,7 @@ ProductFactory = Callable[..., Product]
 @pytest.fixture
 def draft(make_product: ProductFactory) -> Order:
     order = Order("order-1")
-    order.add_line(make_product())
+    order.add_item(make_product())
     return order
 
 
@@ -29,7 +29,7 @@ def test_new_order_is_empty_draft() -> None:
 
     assert order.order_id == "order-1"
     assert order.status is OrderStatus.DRAFT
-    assert order.lines == ()
+    assert order.items == ()
     assert order.currency is None
     assert order.total == Decimal("0")
 
@@ -44,16 +44,16 @@ def test_order_id_cannot_be_changed() -> None:
         cast(Any, Order("order-1")).order_id = "order-2"
 
 
-def test_add_line_merges_same_product_and_calculates_total(
+def test_add_item_merges_same_product_and_calculates_total(
     make_product: ProductFactory,
 ) -> None:
     order = Order("order-1")
 
-    order.add_line(make_product(price="10.25"), 2)
-    order.add_line(make_product("gadget"))
-    order.add_line(make_product(price="10.25"), 1)
+    order.add_item(make_product(price="10.25"), 2)
+    order.add_item(make_product("gadget"))
+    order.add_item(make_product(price="10.25"), 1)
 
-    assert [(line.product_id, line.quantity) for line in order.lines] == [
+    assert [(item.product_id, item.quantity) for item in order.items] == [
         ("widget", 3),
         ("gadget", 1),
     ]
@@ -65,14 +65,14 @@ def test_order_rejects_mixed_currencies(
     draft: Order, make_product: ProductFactory
 ) -> None:
     with pytest.raises(BusinessRuleError, match="same currency"):
-        draft.add_line(make_product("euro", currency="EUR"))
+        draft.add_item(make_product("euro", currency="EUR"))
 
 
 def test_order_rejects_conflicting_product_snapshot(
     draft: Order, make_product: ProductFactory
 ) -> None:
     with pytest.raises(BusinessRuleError, match="conflicting"):
-        draft.add_line(make_product(name="Renamed"))
+        draft.add_item(make_product(name="Renamed"))
 
 
 @pytest.mark.parametrize("quantity", [0, -1])
@@ -80,18 +80,18 @@ def test_order_rejects_non_positive_quantity(
     draft: Order, make_product: ProductFactory, quantity: int
 ) -> None:
     with pytest.raises(ValidationError):
-        draft.add_line(make_product(), quantity)
+        draft.add_item(make_product(), quantity)
 
 
-def test_remove_line(draft: Order) -> None:
-    draft.remove_line("widget")
+def test_remove_item(draft: Order) -> None:
+    draft.remove_item("widget")
 
-    assert draft.lines == ()
+    assert draft.items == ()
 
 
-def test_remove_missing_line_is_rejected(draft: Order) -> None:
-    with pytest.raises(OrderLineNotFoundError, match="no line for product 'missing'"):
-        draft.remove_line("missing")
+def test_remove_missing_item_is_rejected(draft: Order) -> None:
+    with pytest.raises(OrderItemNotFoundError, match="no item for product 'missing'"):
+        draft.remove_item("missing")
 
 
 def test_order_can_be_submitted_and_approved(draft: Order) -> None:
@@ -146,9 +146,9 @@ def test_submitted_order_cannot_be_edited(
     draft.submit()
 
     with pytest.raises(InvalidOrderStateError):
-        draft.add_line(make_product())
+        draft.add_item(make_product())
     with pytest.raises(InvalidOrderStateError):
-        draft.remove_line("widget")
+        draft.remove_item("widget")
 
 
 def test_order_identity_is_based_on_order_id(draft: Order) -> None:
@@ -157,17 +157,17 @@ def test_order_identity_is_based_on_order_id(draft: Order) -> None:
 
 
 def test_restore_rebuilds_saved_state(draft: Order) -> None:
-    order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.lines)
+    order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.items)
 
     assert order.status is OrderStatus.SUBMITTED
-    assert order.lines == draft.lines
+    assert order.items == draft.items
 
 
 def test_restore_enforces_order_rules(
     draft: Order, make_product: ProductFactory
 ) -> None:
     euro_order = Order("euro")
-    euro_order.add_line(make_product("euro", currency="EUR"))
+    euro_order.add_item(make_product("euro", currency="EUR"))
 
     with pytest.raises(BusinessRuleError, match="same currency"):
-        Order.restore("order-1", OrderStatus.DRAFT, [*draft.lines, *euro_order.lines])
+        Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *euro_order.items])

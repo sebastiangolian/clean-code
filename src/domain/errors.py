@@ -10,5 +10,5 @@ class InvalidOrderStateError(DomainError):
     pass
 
 
-class OrderLineNotFoundError(DomainError):
+class OrderItemNotFoundError(DomainError):
     pass
