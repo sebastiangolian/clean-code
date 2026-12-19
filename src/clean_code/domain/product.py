@@ -1,21 +1,3 @@
-"""Product entity and its commercial domain invariants."""
-
-import re
-from dataclasses import dataclass, field
-from decimal import Decimal
-
-from clean_code.domain.manufacturer import Manufacturer
-
-_CURRENCY_PATTERN = re.compile(r"[A-Z]{3}", re.ASCII)
-
-
-@dataclass(frozen=True, slots=True)
-class Product:
-    """A product entity associated with exactly one manufacturer.
-
-    Product identity is its stable product ID. Commercial data uses Decimal
-    and a normalized three-letter currency code. All fields are immutable.
-    """
 
     product_id: str
     name: str = field(compare=False)
