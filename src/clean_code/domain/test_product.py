@@ -1,5 +1,3 @@
-"""Tests for products and their manufacturer relationship."""
-
 from dataclasses import FrozenInstanceError
 from decimal import Decimal
 from typing import Any, cast
