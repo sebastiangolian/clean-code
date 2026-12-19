@@ -131,6 +131,10 @@ unknown fields are rejected, surrounding whitespace is removed from strings, and
 field values are validated at construction. Models are created with keyword
 arguments, as usual in Pydantic, and support `model_validate()` and `model_dump()`.
 
+`Entity` builds on `DomainModel` for entities identified by a stable ID.
+`Manufacturer` and `Product` implement only `_identity()`; equality and hashing
+are defined once in `Entity` and compare the entity type and its identifier.
+
 `MutableDomainModel` inherits that configuration with `frozen=False` for models
 whose fields are intentionally mutable. It is used by the input contracts; it does
 not make the domain entities mutable. The aggregate's mutable state is separately

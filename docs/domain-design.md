@@ -28,6 +28,11 @@ Pydantic generates, and support Pydantic APIs such as `model_validate()` and
 `frozen=False`; it is used for intentionally mutable input contracts. The domain
 aggregate does not expose mutable state through public model fields.
 
+`Entity` extends `DomainModel` for immutable entities whose identity is a stable
+identifier. Subclasses implement the abstract `_identity()` method; `Entity` uses
+it for `__eq__` and `__hash__`, so two instances of the same entity type with the
+same identifier are equal even when their descriptive fields differ.
+
 Shared aliases in `clean_code.domain.types` define reusable constraints:
 non-empty strict strings, normalized non-empty identifiers, positive strict
 integers, finite non-negative `Decimal` amounts, and canonical currency snapshots.
@@ -189,8 +194,12 @@ existing aggregate state or business invariants.
 
 - **SRP:** manufacturer and product own their identity and validated data; order lines
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
-- **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
-  stable identifiers. Descriptive and commercial fields do not redefine identity.
+- **Entity identity:** `Manufacturer` and `Product` inherit from
+  `clean_code.base.Entity`, which defines equality and hashing once. Each entity
+  implements only `_identity()`, returning its stable identifier, so descriptive and
+  commercial fields do not redefine identity. Entities of different types are never
+  equal, even with the same identifier. Value objects such as `OrderLine` keep
+  Pydantic's field-by-field equality.
 - **DIP / dependency direction:** domain rules depend on standard-library values
   and other domain models; Pydantic is the validation mechanism for domain fields,
   not an infrastructure integration.

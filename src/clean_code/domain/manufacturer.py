@@ -1,15 +1,10 @@
-from clean_code.base import DomainModel
+from clean_code.base import Entity
 from clean_code.domain.types import NonEmptyText
 
 
-class Manufacturer(DomainModel):
+class Manufacturer(Entity):
     manufacturer_id: NonEmptyText
     name: NonEmptyText
 
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Manufacturer):
-            return False
-        return self.manufacturer_id == other.manufacturer_id
-
-    def __hash__(self) -> int:
-        return hash(self.manufacturer_id)
+    def _identity(self) -> object:
+        return self.manufacturer_id
