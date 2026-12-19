@@ -1,4 +1,3 @@
-"""Tests for structural validation of external request data."""
 
 from decimal import Decimal
 
