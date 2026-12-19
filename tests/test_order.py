@@ -98,17 +98,13 @@ def test_order_rejects_mixed_currencies(
 
 
 @pytest.mark.parametrize("quantity", [0, -1])
-def test_order_rejects_non_positive_quantity(
-    product: Product, quantity: int
-) -> None:
+def test_order_rejects_non_positive_quantity(product: Product, quantity: int) -> None:
     with pytest.raises(ValueError, match="quantity"):
         Order("order-1").add_product(product, quantity)
 
 
 @pytest.mark.parametrize("quantity", [True, 1.5, "2"])
-def test_order_rejects_non_integer_quantity(
-    product: Product, quantity: object
-) -> None:
+def test_order_rejects_non_integer_quantity(product: Product, quantity: object) -> None:
     with pytest.raises(TypeError, match="quantity"):
         Order("order-1").add_product(product, quantity)  # type: ignore[arg-type]
 
