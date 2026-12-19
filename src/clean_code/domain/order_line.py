@@ -8,7 +8,6 @@ from clean_code.domain.product import Product
 
 
 class OrderLine:
-
     product_id: str
     product_name: str
     manufacturer_id: str
