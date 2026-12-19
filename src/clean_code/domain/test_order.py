@@ -1,6 +1,5 @@
-"""Tests for the order aggregate and its lifecycle."""
-
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 
@@ -46,7 +45,7 @@ def test_order_rejects_empty_identifier(order_id: str) -> None:
 
 def test_order_rejects_non_string_identifier() -> None:
     with pytest.raises(TypeError, match="order_id"):
-        Order(123)  # type: ignore[arg-type]
+        Order(cast(Any, 123))
 
 
 def test_add_product_creates_line_and_calculates_total(
@@ -106,12 +105,12 @@ def test_order_rejects_non_positive_quantity(product: Product, quantity: int) ->
 @pytest.mark.parametrize("quantity", [True, 1.5, "2"])
 def test_order_rejects_non_integer_quantity(product: Product, quantity: object) -> None:
     with pytest.raises(TypeError, match="quantity"):
-        Order("order-1").add_product(product, quantity)  # type: ignore[arg-type]
+        Order("order-1").add_product(product, cast(Any, quantity))
 
 
 def test_order_rejects_non_product_input() -> None:
     with pytest.raises(TypeError, match="product"):
-        Order("order-1").add_product("widget")  # type: ignore[arg-type]
+        Order("order-1").add_product(cast(Any, "widget"))
 
 
 def test_same_product_id_with_changed_snapshot_is_rejected(
@@ -158,7 +157,7 @@ def test_remove_product_rejects_empty_identifier(product_id: str) -> None:
 
 def test_remove_product_rejects_non_string_identifier() -> None:
     with pytest.raises(TypeError, match="product_id"):
-        Order("order-1").remove_product(123)  # type: ignore[arg-type]
+        Order("order-1").remove_product(cast(Any, 123))
 
 
 def test_cannot_submit_empty_order() -> None:

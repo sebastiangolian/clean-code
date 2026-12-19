@@ -1,6 +1,5 @@
-"""Tests for the manufacturer domain entity."""
-
 from dataclasses import FrozenInstanceError
+from typing import Any, cast
 
 import pytest
 
@@ -40,7 +39,7 @@ def test_manufacturer_rejects_non_string_fields(
     manufacturer_id: object, name: object
 ) -> None:
     with pytest.raises(TypeError):
-        Manufacturer(manufacturer_id, name)  # type: ignore[arg-type]
+        Manufacturer(cast(Any, manufacturer_id), cast(Any, name))
 
 
 def test_manufacturer_identity_is_based_on_identifier() -> None:
@@ -55,4 +54,4 @@ def test_manufacturer_is_immutable() -> None:
     manufacturer = Manufacturer("acme", "Acme Ltd.")
 
     with pytest.raises(FrozenInstanceError):
-        manufacturer.name = "Changed"  # type: ignore[misc]
+        cast(Any, manufacturer).name = "Changed"
