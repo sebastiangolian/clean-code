@@ -35,6 +35,7 @@ python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.ruff]
+target-version = "py315"
 line-length = 88
 src = ["src"]
 
