@@ -1,18 +1,15 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import Field, PrivateAttr, StrictStr, StringConstraints, TypeAdapter
+from pydantic import Field, PrivateAttr, TypeAdapter
 
 from clean_code.base import MutableDomainModel
 from clean_code.domain.order_line import OrderLine
 from clean_code.domain.order_status import OrderStatus
 from clean_code.domain.product import Product
+from clean_code.domain.types import NonEmptyText, NormalizedNonEmptyText
 
-NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
-NormalizedIdentifier = Annotated[
-    StrictStr, StringConstraints(strip_whitespace=True, min_length=1)
-]
-_order_identifier_adapter = TypeAdapter(NormalizedIdentifier)
+_order_identifier_adapter = TypeAdapter(NormalizedNonEmptyText)
 
 
 class InvalidOrderStateError(ValueError):
