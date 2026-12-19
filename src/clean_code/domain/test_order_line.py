@@ -43,7 +43,7 @@ def test_order_line_rejects_non_integer_quantity(
 
 
 def test_order_line_requires_product_instance() -> None:
-    with pytest.raises(TypeError, match="product"):
+    with pytest.raises(ValidationError, match="product"):
         OrderLine.from_product(cast(Any, "widget"))
 
 
@@ -73,7 +73,7 @@ def test_adding_non_integer_quantity_is_rejected(
 ) -> None:
     line = OrderLine.from_product(product)
 
-    with pytest.raises(TypeError, match="quantity"):
+    with pytest.raises(ValidationError, match="quantity"):
         line.with_added_quantity(cast(Any, quantity))
 
 
