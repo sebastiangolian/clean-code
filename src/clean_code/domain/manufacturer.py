@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 
 
 class Manufacturer:
-
     manufacturer_id: str
     name: str = field(compare=False)
 
