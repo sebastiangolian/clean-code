@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from domain import BusinessRuleError, Money
+from domain.shared import BusinessRuleError, Money
 
 
 def usd(amount: str) -> Money:

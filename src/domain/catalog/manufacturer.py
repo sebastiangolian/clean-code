@@ -1,5 +1,5 @@
 from base import StrictModel
-from domain.types import NonEmptyText
+from domain.shared.types import NonEmptyText
 
 
 class Manufacturer(StrictModel):

@@ -4,40 +4,52 @@ from decimal import Decimal
 import pytest
 
 from application import (
-    AlreadyExistsError,
     NotFoundError,
     OrderService,
     RequestedItem,
 )
-from domain import (
+from domain.catalog import Product
+from domain.ordering import (
     InvalidOrderStateError,
-    Money,
+    OrderApproved,
     OrderItemNotFoundError,
     OrderStatus,
-    Product,
+    OrderSubmitted,
 )
+from domain.shared import DomainEvent, Money
 from infrastructure import (
+    InMemoryEventBus,
     InMemoryOrderRepository,
     InMemoryProductRepository,
 )
 
 
 @pytest.fixture
-def service(make_product: Callable[..., Product]) -> OrderService:
+def published() -> list[DomainEvent]:
+    return []
+
+
+@pytest.fixture
+def service(
+    make_product: Callable[..., Product],
+    order_repository: InMemoryOrderRepository,
+    published: list[DomainEvent],
+) -> OrderService:
     products = InMemoryProductRepository()
     products.save(make_product())
-    service = OrderService(InMemoryOrderRepository(), products)
-    service.create("order-1")
+    bus = InMemoryEventBus()
+    bus.subscribe(DomainEvent, published.append)
+    service = OrderService(order_repository, products, bus)
+    service.create()
     return service
 
 
-def test_create_rejects_duplicate_order_id(service: OrderService) -> None:
-    with pytest.raises(AlreadyExistsError, match="order-1"):
-        service.create("order-1")
+def test_create_assigns_id_from_repository(service: OrderService) -> None:
+    assert service.create().id == "order-2"
 
 
 def test_create_adds_items_from_catalog(service: OrderService) -> None:
-    order = service.create("order-2", [RequestedItem("widget", 2)])
+    order = service.create([RequestedItem("widget", 2)])
 
     assert order.total == Money(amount=Decimal("5.00"), currency="USD")
     assert service.get("order-2").items == order.items
@@ -45,7 +57,7 @@ def test_create_adds_items_from_catalog(service: OrderService) -> None:
 
 def test_create_rejects_unknown_product_without_saving(service: OrderService) -> None:
     with pytest.raises(NotFoundError, match="product 'missing'"):
-        service.create("order-2", [RequestedItem("missing", 1)])
+        service.create([RequestedItem("missing", 1)])
 
     with pytest.raises(NotFoundError):
         service.get("order-2")
@@ -110,3 +122,27 @@ def test_rejected_lifecycle_change_leaves_stored_order_unchanged(
         service.approve("order-1")
 
     assert service.get("order-1").status is OrderStatus.DRAFT
+
+
+def test_lifecycle_changes_publish_domain_events(
+    service: OrderService, published: list[DomainEvent]
+) -> None:
+    service.add_item("order-1", "widget", 2)
+    service.submit("order-1")
+    service.approve("order-1")
+
+    assert published == [
+        OrderSubmitted(
+            order_id="order-1", total=Money(amount=Decimal("5.00"), currency="USD")
+        ),
+        OrderApproved(order_id="order-1"),
+    ]
+
+
+def test_rejected_change_publishes_nothing(
+    service: OrderService, published: list[DomainEvent]
+) -> None:
+    with pytest.raises(InvalidOrderStateError):
+        service.approve("order-1")
+
+    assert published == []

@@ -1,6 +1,6 @@
 from base import StrictModel
-from domain.errors import BusinessRuleError
-from domain.types import CurrencyCode, NonNegativeAmount
+from domain.shared.errors import BusinessRuleError
+from domain.shared.types import CurrencyCode, NonNegativeAmount
 
 
 class Money(StrictModel):

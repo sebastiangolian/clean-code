@@ -1,7 +1,7 @@
 from base import Entity, StrictModel
-from domain.manufacturer import Manufacturer
-from domain.money import Money
-from domain.types import NonEmptyText
+from domain.catalog.manufacturer import Manufacturer
+from domain.shared.money import Money
+from domain.shared.types import NonEmptyText
 
 
 class Product(Entity, StrictModel):

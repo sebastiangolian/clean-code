@@ -1,14 +1,13 @@
 from base import StrictModel
-from domain.money import Money
-from domain.product import Product
-from domain.types import NonEmptyText, PositiveQuantity
+from domain.catalog import Manufacturer, Product
+from domain.shared import Money
+from domain.shared.types import NonEmptyText, PositiveQuantity
 
 
 class OrderItem(StrictModel):
     product_id: NonEmptyText
     product_name: NonEmptyText
-    manufacturer_id: NonEmptyText
-    manufacturer_name: NonEmptyText
+    manufacturer: Manufacturer
     quantity: PositiveQuantity
     unit_price: Money
 
@@ -17,8 +16,7 @@ class OrderItem(StrictModel):
         return cls(
             product_id=product.id,
             product_name=product.name,
-            manufacturer_id=product.manufacturer.id,
-            manufacturer_name=product.manufacturer.name,
+            manufacturer=product.manufacturer,
             quantity=quantity,
             unit_price=product.price,
         )

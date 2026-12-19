@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from api import create_app
-from domain import Product
+from domain.catalog import Product
 
 
 class BrokenProductRepository:

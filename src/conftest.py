@@ -3,7 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from domain import Manufacturer, Money, Product
+from domain.catalog import Manufacturer, Product
+from domain.shared import Money
+from infrastructure import InMemoryOrderRepository
 
 
 @pytest.fixture
@@ -23,3 +25,18 @@ def make_product() -> Callable[..., Product]:
         )
 
     return make
+
+
+class SequentialOrderRepository(InMemoryOrderRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self._issued = 0
+
+    def next_id(self) -> str:
+        self._issued += 1
+        return f"order-{self._issued}"
+
+
+@pytest.fixture
+def order_repository() -> InMemoryOrderRepository:
+    return SequentialOrderRepository()

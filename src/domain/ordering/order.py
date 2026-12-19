@@ -1,15 +1,12 @@
 from collections.abc import Iterable
 
 from base import Entity
-from domain.errors import (
-    BusinessRuleError,
-    InvalidOrderStateError,
-    OrderItemNotFoundError,
-)
-from domain.money import Money
-from domain.order_item import OrderItem
-from domain.order_status import OrderStatus
-from domain.product import Product
+from domain.catalog import Product
+from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
+from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
+from domain.ordering.order_item import OrderItem
+from domain.ordering.order_status import OrderStatus
+from domain.shared import BusinessRuleError, DomainEvent, Money
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
 _ALLOWED_TRANSITIONS = {
@@ -27,6 +24,7 @@ class Order(Entity):
         self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
+        self._events: list[DomainEvent] = []
 
     @classmethod
     def restore(
@@ -76,17 +74,26 @@ class Order(Entity):
 
     def submit(self) -> None:
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
-        if not self._items:
+        total = self.total
+        if total is None:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         self._status = OrderStatus.SUBMITTED
+        self._events.append(OrderSubmitted(order_id=self._id, total=total))
 
     def approve(self) -> None:
         self._ensure_transition_allowed(OrderStatus.APPROVED)
         self._status = OrderStatus.APPROVED
+        self._events.append(OrderApproved(order_id=self._id))
 
     def cancel(self) -> None:
         self._ensure_transition_allowed(OrderStatus.CANCELLED)
         self._status = OrderStatus.CANCELLED
+        self._events.append(OrderCancelled(order_id=self._id))
+
+    def pull_events(self) -> tuple[DomainEvent, ...]:
+        events = tuple(self._events)
+        self._events.clear()
+        return events
 
     def _identity(self) -> object:
         return self._id

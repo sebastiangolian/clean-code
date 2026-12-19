@@ -4,7 +4,8 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from application import AlreadyExistsError, NotFoundError
-from domain import BusinessRuleError, InvalidOrderStateError, OrderItemNotFoundError
+from domain.ordering import InvalidOrderStateError, OrderItemNotFoundError
+from domain.shared import BusinessRuleError
 
 
 def register_error_handlers(app: FastAPI) -> None:

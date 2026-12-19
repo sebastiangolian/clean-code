@@ -1,9 +1,4 @@
-class DomainError(Exception):
-    pass
-
-
-class BusinessRuleError(DomainError):
-    pass
+from domain.shared import DomainError
 
 
 class InvalidOrderStateError(DomainError):

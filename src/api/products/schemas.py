@@ -1,8 +1,9 @@
 from decimal import Decimal
 
 from base import StrictModel
-from domain import Manufacturer, Money, Product
-from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount
+from domain.catalog import Manufacturer, Product
+from domain.shared import Money
+from domain.shared.types import CurrencyCode, NonEmptyText, NonNegativeAmount
 
 
 class ManufacturerData(StrictModel):

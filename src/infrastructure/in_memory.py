@@ -1,6 +1,8 @@
 from typing import NamedTuple
+from uuid import uuid4
 
-from domain import Order, OrderItem, OrderStatus, Product
+from domain.catalog import Product
+from domain.ordering import Order, OrderItem, OrderStatus
 
 
 class InMemoryProductRepository:
@@ -28,6 +30,9 @@ class InMemoryOrderRepository:
         if record is None:
             return None
         return Order.restore(order_id, record.status, record.items)
+
+    def next_id(self) -> str:
+        return str(uuid4())
 
     def save(self, order: Order) -> None:
         self._orders[order.id] = _OrderRecord(order.status, order.items)

@@ -1,7 +1,11 @@
+import logging
 from collections.abc import Callable
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+
+from api import create_app
 
 
 def item_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
@@ -14,12 +18,12 @@ def client(
 ) -> TestClient:
     for product_id, currency in [("widget", "USD"), ("gadget", "USD"), ("euro", "EUR")]:
         client.post("/products", json=product_payload(product_id, currency=currency))
-    client.post("/orders", json={"order_id": "order-1"})
+    client.post("/orders", json={})
     return client
 
 
 def test_create_order_returns_empty_draft(client: TestClient) -> None:
-    response = client.post("/orders", json={"order_id": "order-2"})
+    response = client.post("/orders", json={})
 
     assert response.status_code == 201
     assert response.json() == {
@@ -34,7 +38,7 @@ def test_create_order_returns_empty_draft(client: TestClient) -> None:
 def test_create_order_with_initial_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
-        json={"order_id": "order-2", "items": [item_payload("gadget")]},
+        json={"items": [item_payload("gadget")]},
     )
 
     assert response.status_code == 201
@@ -46,7 +50,6 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
     response = client.post(
         "/orders",
         json={
-            "order_id": "order-2",
             "items": [item_payload("widget"), item_payload("euro")],
         },
     )
@@ -57,10 +60,10 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
     }
 
 
-def test_create_duplicate_order_returns_409(client: TestClient) -> None:
-    response = client.post("/orders", json={"order_id": "order-1"})
+def test_client_cannot_choose_order_id(client: TestClient) -> None:
+    response = client.post("/orders", json={"order_id": "custom"})
 
-    assert response.status_code == 409
+    assert response.status_code == 422
 
 
 def test_get_unknown_order_returns_404(client: TestClient) -> None:
@@ -147,7 +150,6 @@ def test_create_order_merges_repeated_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
         json={
-            "order_id": "order-2",
             "items": [item_payload(quantity=2), item_payload()],
         },
     )
@@ -163,16 +165,14 @@ def test_create_order_rejects_invalid_item_quantity(
 ) -> None:
     response = client.post(
         "/orders",
-        json={"order_id": "order-2", "items": [item_payload(quantity=quantity)]},
+        json={"items": [item_payload(quantity=quantity)]},
     )
 
     assert response.status_code == 422
 
 
 def test_create_order_with_unknown_product_returns_404(client: TestClient) -> None:
-    response = client.post(
-        "/orders", json={"order_id": "order-2", "items": [item_payload("missing")]}
-    )
+    response = client.post("/orders", json={"items": [item_payload("missing")]})
 
     assert response.status_code == 404
     assert client.get("/orders/order-2").status_code == 404
@@ -181,6 +181,23 @@ def test_create_order_with_unknown_product_returns_404(client: TestClient) -> No
 def test_create_order_rejects_client_supplied_price(client: TestClient) -> None:
     item = item_payload() | {"unit_price": "0.00"}
 
-    response = client.post("/orders", json={"order_id": "order-2", "items": [item]})
+    response = client.post("/orders", json={"items": [item]})
 
     assert response.status_code == 422
+
+
+def test_default_app_generates_uuid_order_ids() -> None:
+    response = TestClient(create_app()).post("/orders", json={})
+
+    assert UUID(response.json()["order_id"])
+
+
+def test_order_events_are_logged(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    client.post("/orders/order-1/items", json={"product_id": "widget"})
+
+    with caplog.at_level(logging.INFO, logger="api.app"):
+        client.post("/orders/order-1/submit")
+
+    assert "OrderSubmitted" in caplog.text

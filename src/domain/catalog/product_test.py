@@ -4,7 +4,7 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from domain import Product
+from domain.catalog import Product
 
 ProductFactory = Callable[..., Product]
 

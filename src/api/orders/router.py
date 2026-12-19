@@ -10,7 +10,7 @@ def create_order_router(service: OrderService) -> APIRouter:
     @router.post("", status_code=status.HTTP_201_CREATED)
     def create_order(request: CreateOrderRequest) -> OrderResponse:
         items = [item.to_requested_item() for item in request.items]
-        return OrderResponse.from_domain(service.create(request.order_id, items))
+        return OrderResponse.from_domain(service.create(items))
 
     @router.get("/{order_id}")
     def get_order(order_id: str) -> OrderResponse:

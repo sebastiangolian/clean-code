@@ -5,15 +5,16 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from domain import (
-    BusinessRuleError,
+from domain.catalog import Product
+from domain.ordering import (
     InvalidOrderStateError,
-    Money,
     Order,
+    OrderCancelled,
     OrderItemNotFoundError,
     OrderStatus,
-    Product,
+    OrderSubmitted,
 )
+from domain.shared import BusinessRuleError, Money
 
 ProductFactory = Callable[..., Product]
 
@@ -177,3 +178,22 @@ def test_restore_enforces_order_rules(
 def test_transition_error_names_both_statuses(draft: Order) -> None:
     with pytest.raises(InvalidOrderStateError, match="from 'draft' to 'approved'"):
         draft.approve()
+
+
+def test_lifecycle_changes_record_events(draft: Order) -> None:
+    draft.submit()
+    draft.cancel()
+
+    assert draft.pull_events() == (
+        OrderSubmitted(
+            order_id="order-1", total=Money(amount=Decimal("2.50"), currency="USD")
+        ),
+        OrderCancelled(order_id="order-1"),
+    )
+    assert draft.pull_events() == ()
+
+
+def test_restored_order_has_no_events(draft: Order) -> None:
+    order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.items)
+
+    assert order.pull_events() == ()

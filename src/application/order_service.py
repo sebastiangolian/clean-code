@@ -1,8 +1,10 @@
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from application.errors import AlreadyExistsError, NotFoundError
-from domain import Order, OrderRepository, Product, ProductRepository
+from application.errors import NotFoundError
+from application.events import EventPublisher
+from domain.catalog import Product, ProductRepository
+from domain.ordering import Order, OrderRepository
 
 
 class RequestedItem(NamedTuple):
@@ -11,14 +13,18 @@ class RequestedItem(NamedTuple):
 
 
 class OrderService:
-    def __init__(self, orders: OrderRepository, products: ProductRepository) -> None:
+    def __init__(
+        self,
+        orders: OrderRepository,
+        products: ProductRepository,
+        events: EventPublisher,
+    ) -> None:
         self._orders = orders
         self._products = products
+        self._events = events
 
-    def create(self, order_id: str, items: Iterable[RequestedItem] = ()) -> Order:
-        if self._orders.get(order_id) is not None:
-            raise AlreadyExistsError(f"order '{order_id}' already exists")
-        order = Order(order_id)
+    def create(self, items: Iterable[RequestedItem] = ()) -> Order:
+        order = Order(self._orders.next_id())
         for item in items:
             order.add_item(self._get_product(item.product_id), item.quantity)
         self._orders.save(order)
@@ -58,4 +64,5 @@ class OrderService:
         order = self.get(order_id)
         change(order)
         self._orders.save(order)
+        self._events.publish(order.pull_events())
         return order

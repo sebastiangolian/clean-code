@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
-from domain import Order, OrderStatus, Product
+from domain.catalog import Product
+from domain.ordering import Order, OrderStatus
 from infrastructure import InMemoryOrderRepository, InMemoryProductRepository
 
 

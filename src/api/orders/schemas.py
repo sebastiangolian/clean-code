@@ -4,8 +4,8 @@ from pydantic import Field
 
 from application import RequestedItem
 from base import StrictModel
-from domain import Order, OrderItem, OrderStatus
-from domain.types import NonEmptyText, PositiveQuantity
+from domain.ordering import Order, OrderItem, OrderStatus
+from domain.shared.types import NonEmptyText, PositiveQuantity
 
 
 class OrderItemRequest(StrictModel):
@@ -17,7 +17,6 @@ class OrderItemRequest(StrictModel):
 
 
 class CreateOrderRequest(StrictModel):
-    order_id: NonEmptyText
     items: list[OrderItemRequest] = Field(default_factory=list)
 
 
@@ -36,8 +35,8 @@ class OrderItemResponse(StrictModel):
         return cls(
             product_id=item.product_id,
             product_name=item.product_name,
-            manufacturer_id=item.manufacturer_id,
-            manufacturer_name=item.manufacturer_name,
+            manufacturer_id=item.manufacturer.id,
+            manufacturer_name=item.manufacturer.name,
             quantity=item.quantity,
             unit_price=item.unit_price.amount,
             currency=item.unit_price.currency,

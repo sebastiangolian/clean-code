@@ -3,7 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from application import AlreadyExistsError, NotFoundError, ProductService
-from domain import Product
+from domain.catalog import Product
 from infrastructure import InMemoryProductRepository
 
 

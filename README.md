@@ -27,15 +27,20 @@ infrastructure ───────────────────> domain
 | Package | Responsibility |
 | --- | --- |
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
-| `application` | `ProductService` and `OrderService` use cases, `NotFoundError`, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Entities, value objects, the `Order` aggregate, business rules, and the repository `Protocol`s for its aggregates. Uses Pydantic only to validate immutable values; no web framework or storage code. |
+| `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
+| `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (`Money`, field types, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Uses Pydantic only to validate immutable values; no web framework or storage code. |
 | `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
 
-`create_app()` wires services to repositories and accepts other repository
-implementations, so storage can change without touching controllers or services.
+`create_app()` wires services to repositories and the event publisher and accepts
+other implementations of each, so storage or messaging can change without touching
+controllers or services. By default it logs every domain event.
 
 ## Domain
+
+The domain is split into two bounded contexts. `ordering` depends on `catalog`
+only to copy product data into an order; `catalog` knows nothing about orders, so
+the two can later become separate services.
 
 - `Product` is an immutable entity and aggregate root. `Entity` makes two
   instances equal when they have the same type and ID (`_identity()`).
@@ -45,9 +50,10 @@ implementations, so storage can change without touching controllers or services.
   or repository of its own.
 - `Money` is a value object holding an amount and a currency. Adding amounts in
   different currencies raises `BusinessRuleError`.
-- `OrderItem` is an immutable value object: a snapshot of the product at the
-  moment it was added, compared field by field.
-- `Order` is the aggregate root and an entity identified by `id`. It is a
+- `OrderItem` is an immutable value object: a snapshot of the product (name,
+  `Manufacturer`, unit price) at the moment it was added, compared field by field.
+- `Order` is the aggregate root and an entity identified by `id`, which the
+  order repository generates (`next_id()`); clients cannot choose it. It is a
   plain class, not a Pydantic model: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `total` is `Money`, or `None` while the order is empty.
@@ -68,8 +74,11 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 ```
 
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
-Allowed transitions are declared in one table in `domain/order.py`, so a new
-status changes that table rather than several methods.
+Allowed transitions are declared in one table in `domain/ordering/order.py`, so
+a new status changes that table rather than several methods. Each transition
+records a domain event (`OrderSubmitted` with the total, `OrderApproved`,
+`OrderCancelled`); `OrderService` publishes them through `EventPublisher` after
+the order is saved, and a rejected change publishes nothing.
 Domain errors derive from `DomainError`: invalid transitions raise
 `InvalidOrderStateError`, and broken rules such as mixed currencies raise
 `BusinessRuleError`. `Order.restore()` rebuilds a stored order and checks the same
@@ -88,7 +97,7 @@ one currency per order stay in `Order`, so they hold however the domain is calle
 | --- | --- | --- | --- |
 | `POST` | `/products` | `CreateProductRequest` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
-| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `items` of `product_id` + `quantity`) | `201` draft order with catalog products |
+| `POST` | `/orders` | `CreateOrderRequest` (`items` of `product_id` + `quantity`) | `201` draft order with a generated `order_id` |
 | `GET` | `/orders/{order_id}` | — | order |
 | `POST` | `/orders/{order_id}/items` | `OrderItemRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
 | `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
@@ -102,7 +111,7 @@ errors:
 | Status | Cause |
 | --- | --- |
 | `404` | Unknown product or order (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
-| `409` | Duplicate ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
+| `409` | Duplicate product ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
 | `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
 
 Any other exception is a bug and returns `500` without exposing its message.
