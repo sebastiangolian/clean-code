@@ -21,6 +21,7 @@ from clean_code.validation.models import (
     ProductInput,
 )
 
+
 @pytest.fixture
 def manufacturer() -> Manufacturer:
     return Manufacturer("acme", "Acme Ltd.")
