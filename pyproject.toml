@@ -12,7 +12,9 @@ license = "MIT"
 authors = [
     { name = "Sebastian Golian" },
 ]
-dependencies = []
+dependencies = [
+    "pydantic>=2.14,<3",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -28,16 +30,17 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["src/clean_code"]
+python_files = ["test_*.py"]
 addopts = "-ra"
 
 [tool.ruff]
 line-length = 88
-src = ["src", "tests"]
+src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src/clean_code"]

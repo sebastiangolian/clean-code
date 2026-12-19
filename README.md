@@ -1,16 +1,20 @@
 # clean-code
 
 A small Python 3.15+ project demonstrating SOLID and Clean Code practices through
-an explicit, framework-independent order domain.
+an explicit, framework-independent order domain and a separate Pydantic input
+validation boundary.
 
 The domain models manufacturers, products, and orders. It uses typed interfaces,
 immutable entities and value objects where appropriate, explicit validation, and
-`Decimal` for monetary calculations. There are no runtime dependencies.
+`Decimal` for monetary calculations. Pydantic v2 validates external input before
+it is mapped into the domain; domain models do not depend on Pydantic.
 
 ## Requirements
 
 - Python 3.15 or newer
 - pip
+
+Pydantic is a runtime dependency. pytest, Ruff, and mypy are development dependencies.
 
 ## Project layout
 
@@ -25,26 +29,31 @@ immutable entities and value objects where appropriate, explicit validation, and
 │   └── clean_code/
 │       ├── __init__.py
 │       ├── greetings.py
-│       └── domain/
+│       ├── test_greetings.py
+│       ├── domain/
+│       │   ├── __init__.py
+│       │   ├── manufacturer.py
+│       │   ├── test_manufacturer.py
+│       │   ├── product.py
+│       │   ├── test_product.py
+│       │   ├── order_line.py
+│       │   ├── test_order_line.py
+│       │   ├── order_status.py
+│       │   ├── order.py
+│       │   └── test_order.py
+│       └── validation/
 │           ├── __init__.py
-│           ├── manufacturer.py
-│           ├── product.py
-│           ├── order_line.py
-│           ├── order_status.py
-│           └── order.py
-├── tests/
-│   ├── test_greetings.py
-│   ├── test_manufacturer.py
-│   ├── test_product.py
-│   ├── test_order_line.py
-│   └── test_order.py
+│           ├── models.py
+│           ├── test_models.py
+│           ├── mapping.py
+│           └── test_mapping.py
 ├── pyproject.toml
 └── README.md
 ```
 
-The `src/` layout ensures tests and local tooling exercise the installed package.
-The domain package has no dependency on databases, web frameworks, message brokers,
-or other infrastructure.
+Tests use the `test_*.py` naming convention and live next to the source modules
+they exercise. Pytest discovers them under `src/clean_code`. The domain package
+has no dependency on databases, web frameworks, message brokers, or Pydantic.
 
 ## Set up
 
@@ -86,14 +95,16 @@ The public API is available from `clean_code.domain`:
 - One `Manufacturer` can be associated with many `Product` objects.
 - Each `Product` refers to exactly one `Manufacturer`.
 - An `Order` contains zero or more `OrderLine` snapshots; it does not retain a mutable product catalogue.
-- An order line captures product and manufacturer identifiers/names, unit price, currency, and quantity. Later catalogue changes therefore do not rewrite an existing order.
+- An order line captures product and manufacturer identifiers/names, unit price, currency, and quantity.
 - Every line in one order must use the same currency.
-- Quantities must be positive integers; booleans are not accepted as quantities.
+- Quantities must be positive integers; booleans are not accepted.
 - Prices use finite, non-negative `Decimal` values. Binary floating-point values are rejected.
 - Currency values are normalized to uppercase three-letter codes. This format check does not verify membership in the ISO 4217 registry.
 - An empty order has no currency and a total of `Decimal("0")`.
 
-`Manufacturer`, `Product`, and `OrderLine` are frozen dataclasses. `Order` is a mutable aggregate by design: its internal collection and lifecycle can change only through its methods, while callers receive an immutable tuple snapshot of its lines.
+`Manufacturer`, `Product`, and `OrderLine` are frozen dataclasses. `Order` is a
+mutable aggregate by design: its internal collection and lifecycle can change only
+through its methods, while callers receive an immutable tuple snapshot of its lines.
 
 ### Order lifecycle
 
@@ -108,7 +119,73 @@ Submitted orders can be approved or cancelled, but cannot be edited. Approved an
 cancelled orders are terminal states. Invalid lifecycle operations raise
 `InvalidOrderStateError`.
 
-## Usage
+## Input validation boundary
+
+External data is validated by Pydantic v2 models in `clean_code.validation` before
+it is mapped into domain objects:
+
+- `ManufacturerInput` validates manufacturer identifiers and names.
+- `ProductInput` validates product data and its nested manufacturer.
+- `OrderLineInput` validates a product/manufacturer snapshot and quantity.
+- `OrderInput` validates order creation data; omitted `lines` defaults to an empty
+  list, allowing an empty draft.
+
+The boundary checks required and non-empty text, strict field types, positive
+integer quantities, finite non-negative decimal amounts, three-letter currency
+format, whitespace trimming, currency uppercasing, and rejects unknown fields.
+Prices should be supplied as `Decimal`, integer, or decimal text—not binary floats.
+
+Pydantic owns structural validation and input normalization, not business decisions.
+The domain independently enforces its invariants even when a caller bypasses the
+validation package. In particular, order-wide currency consistency, conflicting
+product snapshots, aggregate mutation rules, totals, and lifecycle transitions
+remain the responsibility of domain objects. This keeps the domain usable without
+a transport or validation framework.
+
+### Validating and mapping input
+
+```python
+from decimal import Decimal
+
+from clean_code.validation import ProductInput, product_to_domain
+
+request = ProductInput.model_validate(
+    {
+        "product_id": "widget-001",
+        "name": "Widget",
+        "manufacturer": {
+            "manufacturer_id": "acme",
+            "name": "Acme Ltd.",
+        },
+        "unit_price": "12.50",
+        "currency": "pln",
+    }
+)
+
+product = product_to_domain(request)
+assert product.unit_price == Decimal("12.50")
+assert product.currency == "PLN"
+```
+
+Invalid input raises Pydantic's `ValidationError`. The mapper creates domain
+objects through their normal constructors, so domain invariants are checked again.
+
+### Explicit mapping API
+
+The `clean_code.validation` package exports conversions in both directions:
+
+- `manufacturer_to_domain` / `manufacturer_from_domain`
+- `product_to_domain` / `product_from_domain`
+- `order_line_to_domain` / `order_line_from_domain`
+- `order_to_domain` / `order_from_domain`
+
+For orders, `order_to_domain` applies each line through `Order.add_product`.
+Consequently the aggregate—not Pydantic or the mapper—rejects mixed currencies
+and conflicting snapshots. `OrderInput` is a creation contract, not a persistence
+representation of the complete lifecycle: mapping a domain order to input and back
+creates a new draft and does not restore its status.
+
+## Domain usage
 
 ```python
 from decimal import Decimal
@@ -141,8 +218,6 @@ for an existing product ID is rejected. Removing a missing product returns
 
 ## Existing greeting example
 
-The original application API remains available:
-
 ```python
 from clean_code import create_greeting
 
@@ -152,31 +227,20 @@ print(create_greeting("Ada"))
 
 An empty or whitespace-only name raises `ValueError`.
 
-## Run tests
+## Tests and quality checks
 
-Run the complete test suite, including domain validation, boundary conditions,
-invalid operations, lifecycle transitions, and interactions between domain objects:
+Run tests and quality checks from the repository root:
 
 ```bash
 python -m pytest
+ruff check src/clean_code
+ruff format --check src/clean_code
+mypy src/clean_code
 ```
 
-## Run quality checks
-
-The project configures Ruff and strict mypy in `pyproject.toml`. Run the same
-checks used by CI:
-
-```bash
-ruff check .
-ruff format .
-git diff --exit-code -- .
-mypy
-```
-
-The formatting check intentionally runs `ruff format .` and then verifies that
-formatting introduced no tracked changes with `git diff --exit-code -- .`.
-If the diff check fails, review and commit the formatter's changes before
-rerunning the checks. This mirrors the CI workflow exactly.
+Pytest discovers colocated `test_*.py` modules below `src/clean_code`.
+Ruff linting, formatting validation, and strict mypy checking cover that same
+source-and-test tree. The formatter check is non-mutating.
 
 ## Continuous integration
 
@@ -184,10 +248,10 @@ GitHub Actions runs on pushes to `main` and `feat/**`, pull requests targeting
 `main`, and manual dispatch. The workflow uses Python 3.15 and performs:
 
 1. Installation of the project and `.[dev]` dependencies.
-2. Unit tests with pytest.
-3. Ruff lint checks.
-4. Ruff formatting validation.
-5. Strict static type checking with mypy.
+2. Pytest over `src/clean_code`.
+3. Ruff lint checks over `src/clean_code`.
+4. Ruff formatting validation with `ruff format --check`.
+5. Strict static type checking with mypy over `src/clean_code`.
 
 ## Development principles
 
@@ -197,4 +261,5 @@ GitHub Actions runs on pushes to `main` and `feat/**`, pull requests targeting
 - Encapsulate aggregate state and validate changes at its boundary.
 - Prefer immutable value objects and snapshots where they protect invariants.
 - Use `Decimal` for money and meaningful exceptions for invalid operations.
-- Test normal, boundary, and invalid scenarios.
+- Keep Pydantic at the application input boundary; do not import it from domain modules.
+- Test normal, boundary, invalid, and mapping scenarios next to the relevant modules.
