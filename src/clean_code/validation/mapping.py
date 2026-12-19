@@ -1,4 +1,3 @@
-
 from clean_code.domain import Manufacturer, Order, OrderLine, Product
 from clean_code.validation.models import (
     ManufacturerInput,
@@ -11,11 +10,13 @@ from clean_code.validation.models import (
 def manufacturer_to_domain(data: ManufacturerInput) -> Manufacturer:
     return Manufacturer(manufacturer_id=data.manufacturer_id, name=data.name)
 
+
 def manufacturer_from_domain(entity: Manufacturer) -> ManufacturerInput:
     return ManufacturerInput(
         manufacturer_id=entity.manufacturer_id,
         name=entity.name,
     )
+
 
 def product_to_domain(data: ProductInput) -> Product:
     return Product(
@@ -26,6 +27,7 @@ def product_to_domain(data: ProductInput) -> Product:
         currency=data.currency,
     )
 
+
 def product_from_domain(entity: Product) -> ProductInput:
     return ProductInput(
         product_id=entity.product_id,
@@ -34,6 +36,7 @@ def product_from_domain(entity: Product) -> ProductInput:
         unit_price=entity.unit_price,
         currency=entity.currency,
     )
+
 
 def order_line_to_domain(data: OrderLineInput) -> OrderLine:
     return OrderLine(
@@ -46,6 +49,7 @@ def order_line_to_domain(data: OrderLineInput) -> OrderLine:
         currency=data.currency,
     )
 
+
 def order_line_from_domain(entity: OrderLine) -> OrderLineInput:
     return OrderLineInput(
         product_id=entity.product_id,
@@ -56,6 +60,7 @@ def order_line_from_domain(entity: OrderLine) -> OrderLineInput:
         unit_price=entity.unit_price,
         currency=entity.currency,
     )
+
 
 def order_to_domain(data: OrderInput) -> Order:
     order = Order(order_id=data.order_id)
@@ -72,6 +77,7 @@ def order_to_domain(data: OrderInput) -> Order:
         )
         order.add_product(product, quantity=line.quantity)
     return order
+
 
 def order_from_domain(entity: Order) -> OrderInput:
     return OrderInput(
