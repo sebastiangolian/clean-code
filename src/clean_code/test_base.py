@@ -1,5 +1,5 @@
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from clean_code.base import DomainModel, MutableDomainModel
 
