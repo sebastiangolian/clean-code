@@ -10,7 +10,6 @@ class InvalidOrderStateError(ValueError):
 
 
 class Order:
-
     __slots__ = ("_order_id", "_lines", "_status")
 
     def __init__(self, order_id: str) -> None:
