@@ -198,3 +198,8 @@ GitHub Actions runs on pushes to `main` and `feat/**`, pull requests targeting
 - Prefer immutable value objects and snapshots where they protect invariants.
 - Use `Decimal` for money and meaningful exceptions for invalid operations.
 - Test normal, boundary, and invalid scenarios.
+
+
+### Explicit mapping
+
+Application services use the mapping functions exported by `clean_code.validation`: `manufacturer_to_domain`, `product_to_domain`, `order_line_to_domain`, and `order_to_domain`. Matching `*_from_domain` functions create validated input representations. The mapping layer delegates invariants to domain constructors and `Order.add_product` instead of duplicating business rules. `OrderInput` represents creation data, not lifecycle state: converting an order back to input preserves its ID and lines, and mapping it again creates a new draft.
