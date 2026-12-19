@@ -1,10 +1,5 @@
-from typing import Annotated
-
-from pydantic import Field, StrictStr
-
 from clean_code.base import DomainModel
-
-NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
+from clean_code.domain.types import NonEmptyText
 
 
 class Manufacturer(DomainModel):
