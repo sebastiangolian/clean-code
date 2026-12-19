@@ -1,5 +1,3 @@
-"""Tests for the manufacturer domain entity."""
-
 from dataclasses import FrozenInstanceError
 from typing import Any, cast
 
