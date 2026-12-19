@@ -7,6 +7,7 @@ from clean_code.validation.models import (
     ProductInput,
 )
 
+
 def manufacturer_to_domain(data: ManufacturerInput) -> Manufacturer:
     return Manufacturer(manufacturer_id=data.manufacturer_id, name=data.name)
 
