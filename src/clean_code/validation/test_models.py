@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from clean_code.domain import Manufacturer
 from clean_code.validation.models import (
     OrderInput,
     OrderLineInput,
@@ -21,6 +22,7 @@ def test_product_input_validates_nested_manufacturer_and_normalizes_currency() -
         }
     )
 
+    assert isinstance(data.manufacturer, Manufacturer)
     assert data.manufacturer.manufacturer_id == "acme"
     assert data.unit_price == Decimal("12.50")
     assert data.currency == "USD"
