@@ -41,7 +41,9 @@ def test_product_rejects_empty_name(
         Product("widget", name, manufacturer, Decimal("1"), "USD")
 
 
-@pytest.mark.parametrize("price", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity")])
+@pytest.mark.parametrize(
+    "price", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity")]
+)
 def test_product_rejects_invalid_price(
     manufacturer: Manufacturer, price: Decimal
 ) -> None:
@@ -80,13 +82,17 @@ def test_product_rejects_invalid_field_types(
     currency: object,
 ) -> None:
     with pytest.raises(TypeError):
-        Product(product_id, name, manufacturer, price, currency)  # type: ignore[arg-type]
+        Product(  # type: ignore[arg-type]
+            product_id, name, manufacturer, price, currency
+        )
 
 
 def test_product_identity_is_based_on_product_id(manufacturer: Manufacturer) -> None:
     other_manufacturer = Manufacturer("other", "Other Ltd.")
     first = Product("widget", "Widget", manufacturer, Decimal("2"), "USD")
-    changed = Product("widget", "Different name", other_manufacturer, Decimal("9"), "EUR")
+    changed = Product(
+        "widget", "Different name", other_manufacturer, Decimal("9"), "EUR"
+    )
 
     assert first == changed
     assert hash(first) == hash(changed)
