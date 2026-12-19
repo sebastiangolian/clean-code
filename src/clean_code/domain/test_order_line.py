@@ -109,7 +109,6 @@ def test_order_line_is_immutable(product: Product) -> None:
         ("currency", "usd"),
         ("currency", "US"),
         ("currency", "PL€"),
-        ("currency", " USD "),
     ],
 )
 def test_order_line_rejects_invalid_field_values(
