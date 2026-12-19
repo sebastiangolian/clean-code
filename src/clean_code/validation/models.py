@@ -55,7 +55,6 @@ PositiveQuantity = Annotated[
 ]
 
 
-
 class ProductInput(MutableDomainModel):
     product_id: NonEmptyString = Field(description="Stable product identifier.")
     name: NonEmptyString = Field(description="Non-empty product name.")
