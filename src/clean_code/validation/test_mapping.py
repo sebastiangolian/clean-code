@@ -20,12 +20,18 @@ from clean_code.validation.models import (
 
 @pytest.fixture
 def manufacturer() -> Manufacturer:
-    return Manufacturer("acme", "Acme Ltd.")
+    return Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 
 
 @pytest.fixture
 def product(manufacturer: Manufacturer) -> Product:
-    return Product("widget", "Widget", manufacturer, Decimal("2.50"), "USD")
+    return Product(
+        product_id="widget",
+        name="Widget",
+        manufacturer=manufacturer,
+        unit_price=Decimal("2.50"),
+        currency="USD",
+    )
 
 
 def test_product_mapping_is_bidirectional(product: Product) -> None:
@@ -44,7 +50,7 @@ def test_product_mapping_is_bidirectional(product: Product) -> None:
 
 
 def test_order_line_mapping_is_bidirectional(product: Product) -> None:
-    order = Order("order-1")
+    order = Order(order_id="order-1")
     order.add_product(product, quantity=3)
     line = order.lines[0]
 
@@ -63,7 +69,7 @@ def test_order_line_mapping_is_bidirectional(product: Product) -> None:
 
 
 def test_order_mapping_preserves_lines_and_total(product: Product) -> None:
-    order = Order("order-1")
+    order = Order(order_id="order-1")
     order.add_product(product, quantity=3)
 
     request = order_from_domain(order)
@@ -90,7 +96,7 @@ def test_order_mapping_preserves_lines_and_total(product: Product) -> None:
 
 
 def test_order_mapping_preserves_empty_order() -> None:
-    restored = order_to_domain(order_from_domain(Order("empty")))
+    restored = order_to_domain(order_from_domain(Order(order_id="empty")))
 
     assert restored.order_id == "empty"
     assert restored.lines == ()
@@ -156,7 +162,7 @@ def test_order_mapping_delegates_conflicting_snapshot_rule_to_domain() -> None:
 
 
 def test_order_from_domain_does_not_restore_lifecycle_status(product: Product) -> None:
-    order = Order("submitted")
+    order = Order(order_id="submitted")
     order.add_product(product)
     order.submit()
 

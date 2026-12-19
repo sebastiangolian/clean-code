@@ -1,6 +1,3 @@
-from decimal import Decimal
-from typing import TYPE_CHECKING
-
 from pydantic import InstanceOf
 
 from clean_code.base import DomainModel
@@ -18,17 +15,6 @@ class Product(DomainModel):
     manufacturer: InstanceOf[Manufacturer]
     unit_price: NonNegativeAmount
     currency: CurrencyCode
-
-    if TYPE_CHECKING:
-
-        def __init__(
-            self,
-            product_id: NonEmptyText,
-            name: NonEmptyText,
-            manufacturer: Manufacturer,
-            unit_price: Decimal,
-            currency: CurrencyCode,
-        ) -> None: ...
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Product):

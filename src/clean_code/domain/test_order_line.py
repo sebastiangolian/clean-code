@@ -9,8 +9,14 @@ from clean_code.domain import Manufacturer, OrderLine, Product
 
 @pytest.fixture
 def product() -> Product:
-    manufacturer = Manufacturer("acme", "Acme Ltd.")
-    return Product("widget", "Widget", manufacturer, Decimal("2.50"), "USD")
+    manufacturer = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
+    return Product(
+        product_id="widget",
+        name="Widget",
+        manufacturer=manufacturer,
+        unit_price=Decimal("2.50"),
+        currency="USD",
+    )
 
 
 def test_order_line_captures_product_snapshot(product: Product) -> None:

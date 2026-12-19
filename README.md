@@ -128,9 +128,8 @@ The shared `clean_code.base.DomainModel` configures `frozen=True`,
 `extra="forbid"`, `str_strip_whitespace=True`, and `validate_assignment=True`.
 This gives immutable domain entities and value objects one validation policy:
 unknown fields are rejected, surrounding whitespace is removed from strings, and
-field values are validated at construction. The base also preserves the existing
-positional constructors while allowing normal Pydantic keyword construction,
-`model_validate()`, and `model_dump()`.
+field values are validated at construction. Models are created with keyword
+arguments, as usual in Pydantic, and support `model_validate()` and `model_dump()`.
 
 `MutableDomainModel` inherits that configuration with `frozen=False` for models
 whose fields are intentionally mutable. It is used by the input contracts; it does
@@ -146,15 +145,15 @@ floating-point numbers.
 
 ### Creating domain models
 
-Domain models can be created with the established positional API or with named
-fields. Pydantic also supports validation from mappings and serialization:
+Domain models are created with named fields; positional arguments are not
+accepted. Pydantic also supports validation from mappings and serialization:
 
 ```python
 from decimal import Decimal
 
 from clean_code.domain import Manufacturer, Product
 
-manufacturer = Manufacturer("acme", "Acme Ltd.")
+manufacturer = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 product = Product(
     product_id="widget-001",
     name="Widget",
@@ -163,9 +162,14 @@ product = Product(
     currency="pln",
 )
 
-same_product = Product.model_validate(product.model_dump())
+same_product = Product.model_validate(
+    {**product.model_dump(), "manufacturer": manufacturer}
+)
 assert same_product.currency == "PLN"
 ```
+
+`Product.manufacturer` accepts only a `Manufacturer` instance, so a dumped product
+needs its manufacturer object restored before validation.
 
 `Manufacturer`, `Product`, and `OrderLine` are frozen snapshots. Attempts to
 assign to their fields raise Pydantic's `ValidationError`. Structural validation
@@ -247,7 +251,7 @@ from decimal import Decimal
 
 from clean_code.domain import Manufacturer, Order, Product
 
-manufacturer = Manufacturer("acme", "Acme Ltd.")
+manufacturer = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 product = Product(
     product_id="widget-001",
     name="Widget",
@@ -256,7 +260,7 @@ product = Product(
     currency="PLN",
 )
 
-order = Order("order-2026-001")
+order = Order(order_id="order-2026-001")
 order.add_product(product, quantity=2)
 
 assert order.total == Decimal("25.00")

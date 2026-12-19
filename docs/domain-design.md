@@ -22,9 +22,9 @@ value objects. Its configuration is:
 - `str_strip_whitespace=True`: surrounding whitespace is removed from string fields;
 - `validate_assignment=True`: assignments on mutable subclasses are validated.
 
-The base retains the public positional construction style used by the original
-dataclasses while also supporting keyword arguments and Pydantic APIs such as
-`model_validate()` and `model_dump()`. `MutableDomainModel` overrides only
+Models are constructed with keyword arguments only, using the `__init__` that
+Pydantic generates, and support Pydantic APIs such as `model_validate()` and
+`model_dump()`. `MutableDomainModel` overrides only
 `frozen=False`; it is used for intentionally mutable input contracts. The domain
 aggregate does not expose mutable state through public model fields.
 
