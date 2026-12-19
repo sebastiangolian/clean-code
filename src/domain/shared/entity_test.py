@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import pytest
 
-from base import Entity
+from domain.shared import Entity
 
 
 @dataclass(frozen=True, eq=False)

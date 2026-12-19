@@ -3,8 +3,8 @@ from typing import NamedTuple
 
 from application.errors import NotFoundError
 from application.events import EventPublisher
-from domain.catalog import Product, ProductRepository
-from domain.ordering import Order, OrderRepository
+from domain.catalog import ProductRepository
+from domain.ordering import Order, OrderRepository, ProductSnapshot
 
 
 class RequestedItem(NamedTuple):
@@ -26,7 +26,7 @@ class OrderService:
     def create(self, items: Iterable[RequestedItem] = ()) -> Order:
         order = Order(self._orders.next_id())
         for item in items:
-            order.add_item(self._get_product(item.product_id), item.quantity)
+            order.add_item(self._snapshot_of(item.product_id), item.quantity)
         self._orders.save(order)
         return order
 
@@ -39,7 +39,7 @@ class OrderService:
     def add_item(self, order_id: str, product_id: str, quantity: int) -> Order:
         return self._change(
             order_id,
-            lambda order: order.add_item(self._get_product(product_id), quantity),
+            lambda order: order.add_item(self._snapshot_of(product_id), quantity),
         )
 
     def remove_item(self, order_id: str, product_id: str) -> Order:
@@ -54,11 +54,17 @@ class OrderService:
     def cancel(self, order_id: str) -> Order:
         return self._change(order_id, Order.cancel)
 
-    def _get_product(self, product_id: str) -> Product:
+    def _snapshot_of(self, product_id: str) -> ProductSnapshot:
         product = self._products.get(product_id)
         if product is None:
             raise NotFoundError(f"product '{product_id}' was not found")
-        return product
+        return ProductSnapshot(
+            id=product.id,
+            name=product.name,
+            manufacturer_id=product.manufacturer.id,
+            manufacturer_name=product.manufacturer.name,
+            unit_price=product.price,
+        )
 
     def _change(self, order_id: str, change: Callable[[Order], None]) -> Order:
         order = self.get(order_id)

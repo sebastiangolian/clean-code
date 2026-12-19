@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from domain.catalog import Product
-from domain.ordering import Order, OrderStatus
+from domain.ordering import Order, OrderStatus, ProductSnapshot
 from infrastructure import InMemoryOrderRepository, InMemoryProductRepository
 
 
@@ -18,11 +18,11 @@ def test_product_repository_returns_saved_product(
 
 
 def test_order_repository_returns_saved_state(
-    make_product: Callable[..., Product],
+    make_snapshot: Callable[..., ProductSnapshot],
 ) -> None:
     repository = InMemoryOrderRepository()
     order = Order("order-1")
-    order.add_item(make_product(), 2)
+    order.add_item(make_snapshot(), 2)
     order.submit()
 
     repository.save(order)

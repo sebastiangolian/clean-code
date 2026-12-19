@@ -4,7 +4,6 @@ from typing import Any, cast
 
 import pytest
 
-from domain.catalog import Product
 from domain.ordering import (
     InvalidOrderStateError,
     Order,
@@ -12,16 +11,17 @@ from domain.ordering import (
     OrderItemNotFoundError,
     OrderStatus,
     OrderSubmitted,
+    ProductSnapshot,
 )
 from domain.shared import BusinessRuleError, Money
 
-ProductFactory = Callable[..., Product]
+SnapshotFactory = Callable[..., ProductSnapshot]
 
 
 @pytest.fixture
-def draft(make_product: ProductFactory) -> Order:
+def draft(make_snapshot: SnapshotFactory) -> Order:
     order = Order("order-1")
-    order.add_item(make_product())
+    order.add_item(make_snapshot())
     return order
 
 
@@ -47,15 +47,15 @@ def test_order_id_cannot_be_changed() -> None:
 
 
 def test_add_item_merges_same_product_and_calculates_total(
-    make_product: ProductFactory,
+    make_snapshot: SnapshotFactory,
 ) -> None:
     order = Order("order-1")
 
-    order.add_item(make_product(price="10.25"), 2)
-    order.add_item(make_product("gadget"))
-    order.add_item(make_product(price="10.25"), 1)
+    order.add_item(make_snapshot(price="10.25"), 2)
+    order.add_item(make_snapshot("gadget"))
+    order.add_item(make_snapshot(price="10.25"), 1)
 
-    assert [(item.product_id, item.quantity) for item in order.items] == [
+    assert [(item.product.id, item.quantity) for item in order.items] == [
         ("widget", 3),
         ("gadget", 1),
     ]
@@ -64,25 +64,25 @@ def test_add_item_merges_same_product_and_calculates_total(
 
 
 def test_order_rejects_mixed_currencies(
-    draft: Order, make_product: ProductFactory
+    draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
     with pytest.raises(BusinessRuleError, match="same currency"):
-        draft.add_item(make_product("euro", currency="EUR"))
+        draft.add_item(make_snapshot("euro", currency="EUR"))
 
 
 def test_order_rejects_conflicting_product_snapshot(
-    draft: Order, make_product: ProductFactory
+    draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
     with pytest.raises(BusinessRuleError, match="conflicting"):
-        draft.add_item(make_product(name="Renamed"))
+        draft.add_item(make_snapshot(name="Renamed"))
 
 
 @pytest.mark.parametrize("quantity", [0, -1, True])
 def test_order_rejects_non_positive_quantity(
-    draft: Order, make_product: ProductFactory, quantity: int
+    draft: Order, make_snapshot: SnapshotFactory, quantity: int
 ) -> None:
     with pytest.raises(BusinessRuleError, match="quantity"):
-        draft.add_item(make_product(), quantity)
+        draft.add_item(make_snapshot(), quantity)
 
 
 def test_remove_item(draft: Order) -> None:
@@ -143,12 +143,12 @@ def test_transition_not_allowed_in_current_state(
 
 
 def test_submitted_order_cannot_be_edited(
-    draft: Order, make_product: ProductFactory
+    draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
     draft.submit()
 
     with pytest.raises(InvalidOrderStateError):
-        draft.add_item(make_product())
+        draft.add_item(make_snapshot())
     with pytest.raises(InvalidOrderStateError):
         draft.remove_item("widget")
 
@@ -166,10 +166,10 @@ def test_restore_rebuilds_saved_state(draft: Order) -> None:
 
 
 def test_restore_enforces_order_rules(
-    draft: Order, make_product: ProductFactory
+    draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
     euro_order = Order("euro")
-    euro_order.add_item(make_product("euro", currency="EUR"))
+    euro_order.add_item(make_snapshot("euro", currency="EUR"))
 
     with pytest.raises(BusinessRuleError, match="same currency"):
         Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *euro_order.items])

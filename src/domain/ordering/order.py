@@ -1,12 +1,11 @@
 from collections.abc import Iterable
 
-from base import Entity
-from domain.catalog import Product
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
 from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
 from domain.ordering.order_item import OrderItem
 from domain.ordering.order_status import OrderStatus
-from domain.shared import BusinessRuleError, DomainEvent, Money
+from domain.ordering.product_snapshot import ProductSnapshot
+from domain.shared import BusinessRuleError, DomainEvent, Entity, Money
 from domain.shared.validation import require_text
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
@@ -49,7 +48,7 @@ class Order(Entity):
 
     @property
     def currency(self) -> str | None:
-        return self._items[0].unit_price.currency if self._items else None
+        return self._items[0].product.unit_price.currency if self._items else None
 
     @property
     def total(self) -> Money | None:
@@ -58,9 +57,9 @@ class Order(Entity):
         first, *others = self._items
         return sum((item.total for item in others), start=first.total)
 
-    def add_item(self, product: Product, quantity: int = 1) -> None:
+    def add_item(self, product: ProductSnapshot, quantity: int = 1) -> None:
         self._ensure_editable()
-        self._merge_item(OrderItem.from_product(product, quantity))
+        self._merge_item(OrderItem(product=product, quantity=quantity))
 
     def remove_item(self, product_id: str) -> None:
         self._ensure_editable()
@@ -111,20 +110,20 @@ class Order(Entity):
 
     def _merge_item(self, item: OrderItem) -> None:
         self._ensure_same_currency(item)
-        index = self._find_item_index(item.product_id)
+        index = self._find_item_index(item.product.id)
         if index is None:
             self._items.append(item)
             return
 
         existing = self._items[index]
-        if not existing.has_same_product_snapshot(item):
+        if existing.product != item.product:
             raise BusinessRuleError(
                 "a product identifier cannot have conflicting order data"
             )
         self._items[index] = existing.with_added_quantity(item.quantity)
 
     def _ensure_same_currency(self, item: OrderItem) -> None:
-        if self._items and item.unit_price.currency != self.currency:
+        if self._items and item.product.unit_price.currency != self.currency:
             raise BusinessRuleError(
                 "all products in an order must use the same currency"
             )
@@ -134,7 +133,7 @@ class Order(Entity):
             (
                 index
                 for index, item in enumerate(self._items)
-                if item.product_id == product_id
+                if item.product.id == product_id
             ),
             None,
         )

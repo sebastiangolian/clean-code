@@ -32,13 +32,13 @@ class OrderItemResponse(StrictModel):
     @classmethod
     def from_domain(cls, item: OrderItem) -> OrderItemResponse:
         return cls(
-            product_id=item.product_id,
-            product_name=item.product_name,
-            manufacturer_id=item.manufacturer.id,
-            manufacturer_name=item.manufacturer.name,
+            product_id=item.product.id,
+            product_name=item.product.name,
+            manufacturer_id=item.product.manufacturer_id,
+            manufacturer_name=item.product.manufacturer_name,
             quantity=item.quantity,
-            unit_price=item.unit_price.amount,
-            currency=item.unit_price.currency,
+            unit_price=item.product.unit_price.amount,
+            currency=item.product.unit_price.currency,
             total=item.total.amount,
         )
 

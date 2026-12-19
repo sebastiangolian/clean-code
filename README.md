@@ -29,8 +29,7 @@ infrastructure ───────────────────> domain
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `errors.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (`Money`, validation helpers, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Plain Python only: frozen `dataclasses`, no third-party libraries. |
-| `base` | The `Entity` mixin. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` mixin, `Money`, validation helpers, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Plain Python only: frozen `dataclasses`, no third-party libraries. |
 
 `create_app()` wires services to repositories and the event publisher and accepts
 other implementations of each, so storage or messaging can change without touching
@@ -38,9 +37,11 @@ controllers or services. By default it logs every domain event.
 
 ## Domain
 
-The domain is split into two bounded contexts. `ordering` depends on `catalog`
-only to copy product data into an order; `catalog` knows nothing about orders, so
-the two can later become separate services.
+The domain is split into two bounded contexts that do not import each other and
+share only the `shared` kernel. `ordering` has its own `ProductSnapshot` instead
+of the catalog's `Product`; `OrderService` translates a catalog product into a
+snapshot (an anti-corruption layer), so a change in the catalog model does not
+leak into orders and the two contexts can later become separate services.
 
 - `Product` is an immutable entity and aggregate root. `Entity` makes two
   instances equal when they have the same type and ID (`_identity()`).
@@ -50,8 +51,10 @@ the two can later become separate services.
   or repository of its own.
 - `Money` is a value object holding an amount and a currency. Adding amounts in
   different currencies raises `BusinessRuleError`.
-- `OrderItem` is an immutable value object: a snapshot of the product (name,
-  `Manufacturer`, unit price) at the moment it was added, compared field by field.
+- `ProductSnapshot` (in `ordering`) is an immutable value object with the product
+  data an order needs (name, manufacturer, unit price) as it was when added.
+- `OrderItem` is an immutable value object: a `ProductSnapshot` and a quantity,
+  compared field by field.
 - `Order` is the aggregate root and an entity identified by `id`, which the
   order repository generates (`next_id()`); clients cannot choose it. It is a
   plain class: its items and status are private and change

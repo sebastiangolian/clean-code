@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from domain.catalog import Manufacturer, Product
+from domain.ordering import ProductSnapshot
 from domain.shared import Money
 from infrastructure import InMemoryOrderRepository
 
@@ -22,6 +23,26 @@ def make_product() -> Callable[..., Product]:
             name=name or product_id.title(),
             manufacturer=Manufacturer(id="acme", name="Acme Ltd."),
             price=Money(amount=Decimal(price), currency=currency),
+        )
+
+    return make
+
+
+@pytest.fixture
+def make_snapshot() -> Callable[..., ProductSnapshot]:
+    def make(
+        product_id: str = "widget",
+        *,
+        name: str | None = None,
+        price: str = "2.50",
+        currency: str = "USD",
+    ) -> ProductSnapshot:
+        return ProductSnapshot(
+            id=product_id,
+            name=name or product_id.title(),
+            manufacturer_id="acme",
+            manufacturer_name="Acme Ltd.",
+            unit_price=Money(amount=Decimal(price), currency=currency),
         )
 
     return make

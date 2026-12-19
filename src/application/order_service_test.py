@@ -15,6 +15,7 @@ from domain.ordering import (
     OrderItemNotFoundError,
     OrderStatus,
     OrderSubmitted,
+    ProductSnapshot,
 )
 from domain.shared import DomainEvent, Money
 from infrastructure import (
@@ -72,7 +73,7 @@ def test_add_item_persists_item_from_catalog(service: OrderService) -> None:
     service.add_item("order-1", "widget", 2)
 
     order = service.get("order-1")
-    assert [(item.product_id, item.quantity) for item in order.items] == [("widget", 2)]
+    assert [(item.product.id, item.quantity) for item in order.items] == [("widget", 2)]
     assert order.total == Money(amount=Decimal("5.00"), currency="USD")
 
 
@@ -146,3 +147,11 @@ def test_rejected_change_publishes_nothing(
         service.approve("order-1")
 
     assert published == []
+
+
+def test_catalog_product_is_translated_into_ordering_snapshot(
+    service: OrderService, make_snapshot: Callable[..., ProductSnapshot]
+) -> None:
+    order = service.add_item("order-1", "widget", 1)
+
+    assert order.items[0].product == make_snapshot()
