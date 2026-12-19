@@ -144,3 +144,46 @@ def test_order_input_validates_every_nested_line() -> None:
                 ],
             }
         )
+
+
+def test_input_models_reject_unknown_fields() -> None:
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        ProductInput.model_validate(
+            {
+                "product_id": "widget",
+                "name": "Widget",
+                "manufacturer": {"manufacturer_id": "acme", "name": "Acme"},
+                "unit_price": "1.00",
+                "currency": "USD",
+                "unexpected": True,
+            }
+        )
+
+
+def test_order_input_strips_identifier_and_defaults_lines() -> None:
+    order = OrderInput.model_validate({"order_id": " order-1 "})
+
+    assert order.order_id == "order-1"
+    assert order.lines == []
+
+
+def test_order_input_rejects_blank_identifier() -> None:
+    with pytest.raises(ValidationError):
+        OrderInput.model_validate({"order_id": "  "})
+
+
+def test_input_assignment_validation_preserves_previous_value() -> None:
+    data = OrderLineInput(
+        product_id="widget",
+        product_name="Widget",
+        manufacturer_id="acme",
+        manufacturer_name="Acme",
+        quantity=2,
+        unit_price=Decimal("1.00"),
+        currency="USD",
+    )
+
+    with pytest.raises(ValidationError):
+        data.quantity = 0
+
+    assert data.quantity == 2
