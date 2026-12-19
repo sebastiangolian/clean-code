@@ -1,8 +1,7 @@
-from decimal import Decimal
-
 from base import StrictModel
+from domain.money import Money
 from domain.product import Product
-from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount, PositiveQuantity
+from domain.types import NonEmptyText, PositiveQuantity
 
 
 class OrderItem(StrictModel):
@@ -11,8 +10,7 @@ class OrderItem(StrictModel):
     manufacturer_id: NonEmptyText
     manufacturer_name: NonEmptyText
     quantity: PositiveQuantity
-    unit_price: NonNegativeAmount
-    currency: CurrencyCode
+    unit_price: Money
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderItem:
@@ -22,8 +20,7 @@ class OrderItem(StrictModel):
             manufacturer_id=product.manufacturer.manufacturer_id,
             manufacturer_name=product.manufacturer.name,
             quantity=quantity,
-            unit_price=product.unit_price,
-            currency=product.currency,
+            unit_price=product.price,
         )
 
     def with_added_quantity(self, quantity: int) -> OrderItem:
@@ -36,5 +33,5 @@ class OrderItem(StrictModel):
         return self.model_dump(exclude=ignored) == other.model_dump(exclude=ignored)
 
     @property
-    def total(self) -> Decimal:
+    def total(self) -> Money:
         return self.unit_price * self.quantity

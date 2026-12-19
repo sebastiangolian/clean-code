@@ -21,15 +21,15 @@ Dependencies point inwards only:
 
 ```text
 api ────────────> application ──> domain
-infrastructure ──> application (implements its repository protocols)
+infrastructure ───────────────────> domain (implements its repository protocols)
 ```
 
 | Package | Responsibility |
 | --- | --- |
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
-| `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
+| `application` | `ProductService` and `OrderService` use cases, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Entities, value objects, the `Order` aggregate, and business rules. Uses Pydantic only to validate immutable values; no web framework or storage code. |
+| `domain` | Entities, value objects, the `Order` aggregate, business rules, and the repository `Protocol`s for its aggregates. Uses Pydantic only to validate immutable values; no web framework or storage code. |
 | `base` | `StrictModel` (shared Pydantic config) and the `Entity` mixin. |
 
 `create_app()` wires services to repositories and accepts other repository
@@ -37,20 +37,25 @@ implementations, so storage can change without touching controllers or services.
 
 ## Domain
 
-- `Manufacturer` and `Product` are immutable entities. `Entity` makes two
+- `Product` is an immutable entity and aggregate root. `Entity` makes two
   instances equal when they have the same type and ID (`_identity()`).
+- `Manufacturer` is a value object describing the product; it has no lifecycle
+  or repository of its own.
+- `Money` is a value object holding an amount and a currency. Adding amounts in
+  different currencies raises `BusinessRuleError`.
 - `OrderItem` is an immutable value object: a snapshot of the product at the
   moment it was added, compared field by field.
 - `Order` is the aggregate root and an entity identified by `order_id`. It is a
   plain class, not a Pydantic model: its items and status are private and change
-  only through `add_item()`, `remove_item()`, and the lifecycle methods.
+  only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
+  `total` is `Money`, or `None` while the order is empty.
 
 Rules enforced by the domain:
 
 - All items in an order use one currency.
 - Adding a product again increases its quantity; different data under the same
   product ID is rejected.
-- Quantities are positive integers; prices are finite, non-negative `Decimal`
+- Quantities are positive integers; amounts are finite, non-negative `Decimal`
   values, and binary floats are rejected.
 - Currencies are normalized to three uppercase letters.
 

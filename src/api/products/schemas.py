@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from base import StrictModel
-from domain import Manufacturer, Product
+from domain import Manufacturer, Money, Product
 from domain.types import CurrencyCode, NonEmptyText, NonNegativeAmount
 
 
@@ -25,8 +25,7 @@ class CreateProductRequest(StrictModel):
                 manufacturer_id=self.manufacturer.manufacturer_id,
                 name=self.manufacturer.name,
             ),
-            unit_price=self.unit_price,
-            currency=self.currency,
+            price=Money(amount=self.unit_price, currency=self.currency),
         )
 
 
@@ -46,6 +45,6 @@ class ProductResponse(StrictModel):
                 manufacturer_id=product.manufacturer.manufacturer_id,
                 name=product.manufacturer.name,
             ),
-            unit_price=product.unit_price,
-            currency=product.currency,
+            unit_price=product.price.amount,
+            currency=product.price.currency,
         )

@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from decimal import Decimal
 from typing import Any, cast
 
 import pytest
@@ -10,13 +9,10 @@ from domain import Product
 ProductFactory = Callable[..., Product]
 
 
-def test_product_normalizes_text_and_currency(make_product: ProductFactory) -> None:
-    data = make_product().model_dump() | {"product_id": " widget ", "currency": " pln "}
+def test_product_normalizes_text(make_product: ProductFactory) -> None:
+    data = make_product().model_dump() | {"product_id": " widget "}
 
-    product = Product.model_validate(data)
-
-    assert product.product_id == "widget"
-    assert product.currency == "PLN"
+    assert Product.model_validate(data).product_id == "widget"
 
 
 @pytest.mark.parametrize(
@@ -24,11 +20,7 @@ def test_product_normalizes_text_and_currency(make_product: ProductFactory) -> N
     [
         {"product_id": " "},
         {"name": ""},
-        {"unit_price": Decimal("-0.01")},
-        {"unit_price": Decimal("NaN")},
-        {"unit_price": 12.5},
-        {"currency": "US"},
-        {"currency": "U$D"},
+        {"price": {"amount": "-1", "currency": "USD"}},
         {"manufacturer": "acme"},
         {"unexpected": True},
     ],

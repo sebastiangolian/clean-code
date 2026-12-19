@@ -1,6 +1,7 @@
 from typing import Protocol
 
-from domain import Order, Product
+from domain.order import Order
+from domain.product import Product
 
 
 class ProductRepository(Protocol):

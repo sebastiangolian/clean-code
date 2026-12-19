@@ -3,12 +3,8 @@ from fastapi import FastAPI
 from api.errors import register_error_handlers
 from api.orders.router import create_order_router
 from api.products.router import create_product_router
-from application import (
-    OrderRepository,
-    OrderService,
-    ProductRepository,
-    ProductService,
-)
+from application import OrderService, ProductService
+from domain import OrderRepository, ProductRepository
 from infrastructure import (
     InMemoryOrderRepository,
     InMemoryProductRepository,

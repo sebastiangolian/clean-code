@@ -11,6 +11,7 @@ from application import (
 )
 from domain import (
     InvalidOrderStateError,
+    Money,
     OrderItemNotFoundError,
     OrderStatus,
     Product,
@@ -38,7 +39,7 @@ def test_create_rejects_duplicate_order_id(service: OrderService) -> None:
 def test_create_adds_items_from_catalog(service: OrderService) -> None:
     order = service.create("order-2", [RequestedItem("widget", 2)])
 
-    assert order.total == Decimal("5.00")
+    assert order.total == Money(amount=Decimal("5.00"), currency="USD")
     assert service.get("order-2").items == order.items
 
 
@@ -60,7 +61,7 @@ def test_add_item_persists_item_from_catalog(service: OrderService) -> None:
 
     order = service.get("order-1")
     assert [(item.product_id, item.quantity) for item in order.items] == [("widget", 2)]
-    assert order.total == Decimal("5.00")
+    assert order.total == Money(amount=Decimal("5.00"), currency="USD")
 
 
 def test_add_item_rejects_unknown_product(service: OrderService) -> None:

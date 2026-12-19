@@ -2,8 +2,7 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from application.errors import AlreadyExistsError, NotFoundError
-from application.repositories import OrderRepository, ProductRepository
-from domain import Order, Product
+from domain import Order, OrderRepository, Product, ProductRepository
 
 
 class RequestedItem(NamedTuple):

@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from decimal import Decimal
 
 from base import Entity
 from domain.errors import (
@@ -7,6 +6,7 @@ from domain.errors import (
     InvalidOrderStateError,
     OrderItemNotFoundError,
 )
+from domain.money import Money
 from domain.order_item import OrderItem
 from domain.order_status import OrderStatus
 from domain.product import Product
@@ -52,11 +52,14 @@ class Order(Entity):
 
     @property
     def currency(self) -> str | None:
-        return self._items[0].currency if self._items else None
+        return self._items[0].unit_price.currency if self._items else None
 
     @property
-    def total(self) -> Decimal:
-        return sum((item.total for item in self._items), start=Decimal("0"))
+    def total(self) -> Money | None:
+        if not self._items:
+            return None
+        first, *others = self._items
+        return sum((item.total for item in others), start=first.total)
 
     def add_item(self, product: Product, quantity: int = 1) -> None:
         self._ensure_editable()
@@ -115,7 +118,7 @@ class Order(Entity):
         self._items[index] = existing.with_added_quantity(item.quantity)
 
     def _ensure_same_currency(self, item: OrderItem) -> None:
-        if self._items and item.currency != self.currency:
+        if self._items and item.unit_price.currency != self.currency:
             raise BusinessRuleError(
                 "all products in an order must use the same currency"
             )

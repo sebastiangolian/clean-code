@@ -1,6 +1,5 @@
 from application.errors import AlreadyExistsError, NotFoundError
-from application.repositories import ProductRepository
-from domain import Product
+from domain import Product, ProductRepository
 
 
 class ProductService:

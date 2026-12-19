@@ -39,9 +39,9 @@ class OrderItemResponse(StrictModel):
             manufacturer_id=item.manufacturer_id,
             manufacturer_name=item.manufacturer_name,
             quantity=item.quantity,
-            unit_price=item.unit_price,
-            currency=item.currency,
-            total=item.total,
+            unit_price=item.unit_price.amount,
+            currency=item.unit_price.currency,
+            total=item.total.amount,
         )
 
 
@@ -58,6 +58,6 @@ class OrderResponse(StrictModel):
             order_id=order.order_id,
             status=order.status,
             currency=order.currency,
-            total=order.total,
+            total=order.total.amount if order.total else Decimal("0"),
             items=[OrderItemResponse.from_domain(item) for item in order.items],
         )

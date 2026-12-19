@@ -5,15 +5,12 @@ from application.errors import (
 )
 from application.order_service import OrderService, RequestedItem
 from application.product_service import ProductService
-from application.repositories import OrderRepository, ProductRepository
 
 __all__ = [
     "AlreadyExistsError",
     "ApplicationError",
     "NotFoundError",
-    "OrderRepository",
     "OrderService",
-    "ProductRepository",
     "ProductService",
     "RequestedItem",
 ]

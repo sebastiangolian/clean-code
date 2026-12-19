@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from domain import Manufacturer, Product
+from domain import Manufacturer, Money, Product
 
 
 @pytest.fixture
@@ -19,8 +19,7 @@ def make_product() -> Callable[..., Product]:
             product_id=product_id,
             name=name or product_id.title(),
             manufacturer=Manufacturer(manufacturer_id="acme", name="Acme Ltd."),
-            unit_price=Decimal(price),
-            currency=currency,
+            price=Money(amount=Decimal(price), currency=currency),
         )
 
     return make
