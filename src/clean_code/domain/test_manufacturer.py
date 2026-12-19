@@ -59,3 +59,23 @@ def test_manufacturer_is_immutable() -> None:
 
     with pytest.raises(ValidationError):
         cast(Any, manufacturer).name = "Changed"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"manufacturer_id": "acme"},
+        {"name": "Acme"},
+        {"manufacturer_id": "acme", "name": "Acme", "region": "EU"},
+    ],
+)
+def test_manufacturer_rejects_missing_or_extra_fields(payload: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Manufacturer.model_validate(payload)
+
+
+def test_manufacturer_model_dump_round_trip() -> None:
+    manufacturer = Manufacturer(" acme ", " Acme Ltd. ")
+
+    assert Manufacturer.model_validate(manufacturer.model_dump()) == manufacturer
