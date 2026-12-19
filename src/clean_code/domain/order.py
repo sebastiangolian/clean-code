@@ -1,22 +1,3 @@
-"""Order aggregate root and order lifecycle management."""
-
-from decimal import Decimal
-
-from clean_code.domain.order_line import OrderLine
-from clean_code.domain.order_status import OrderStatus
-from clean_code.domain.product import Product
-
-
-class InvalidOrderStateError(ValueError):
-    """Raised when an operation is not allowed in the current order state."""
-
-
-class Order:
-    """An order aggregate that exclusively manages its lines and lifecycle.
-
-    New orders start as drafts. Only drafts can be edited or submitted; submitted
-    orders can be approved or cancelled. Approved and cancelled orders are terminal.
-    """
 
     __slots__ = ("_order_id", "_lines", "_status")
 
