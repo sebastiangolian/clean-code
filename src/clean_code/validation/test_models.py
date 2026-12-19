@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from clean_code.validation.models import ManufacturerInput, OrderInput, OrderLineInput, ProductInput
+from clean_code.validation.models import (\n    ManufacturerInput,\n    OrderInput,\n    OrderLineInput,\n    ProductInput,\n)
 
 
 def test_manufacturer_input_strips_required_text() -> None:
