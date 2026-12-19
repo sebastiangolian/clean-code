@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from clean_code.domain.order_line import OrderLine
