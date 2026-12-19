@@ -1,0 +1,300 @@
+"""Tests for the order aggregate and its lifecycle."""
+
+from decimal import Decimal
+
+import pytest
+
+from clean_code.domain import (
+    InvalidOrderStateError,
+    Manufacturer,
+    Order,
+    OrderStatus,
+    Product,
+)
+
+
+@pytest.fixture
+def manufacturer() -> Manufacturer:
+    return Manufacturer("acme", "Acme Ltd.")
+
+
+@pytest.fixture
+def product(manufacturer: Manufacturer) -> Product:
+    return Product("widget", "Widget", manufacturer, Decimal("10.25"), "USD")
+
+
+@pytest.fixture
+def second_product(manufacturer: Manufacturer) -> Product:
+    return Product("gadget", "Gadget", manufacturer, Decimal("2.50"), "USD")
+
+
+def test_new_order_is_empty_draft_with_zero_total() -> None:
+    order = Order(" order-1 ")
+
+    assert order.order_id == "order-1"
+    assert order.status is OrderStatus.DRAFT
+    assert order.lines == ()
+    assert order.currency is None
+    assert order.total == Decimal("0")
+
+
+@pytest.mark.parametrize("order_id", ["", " ", "\n"])
+def test_order_rejects_empty_identifier(order_id: str) -> None:
+    with pytest.raises(ValueError, match="order_id"):
+        Order(order_id)
+
+
+def test_order_rejects_non_string_identifier() -> None:
+    with pytest.raises(TypeError, match="order_id"):
+        Order(123)  # type: ignore[arg-type]
+
+
+def test_add_product_creates_line_and_calculates_total(
+    product: Product,
+) -> None:
+    order = Order("order-1")
+
+    order.add_product(product, quantity=3)
+
+    assert len(order.lines) == 1
+    assert order.lines[0].product_id == "widget"
+    assert order.total == Decimal("30.75")
+    assert order.currency == "USD"
+
+
+def test_adding_same_product_increases_existing_quantity(product: Product) -> None:
+    order = Order("order-1")
+
+    order.add_product(product, 2)
+    order.add_product(product, 3)
+
+    assert len(order.lines) == 1
+    assert order.lines[0].quantity == 5
+    assert order.total == Decimal("51.25")
+
+
+def test_order_lines_are_exposed_as_immutable_snapshot(
+    product: Product,
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    lines = order.lines
+    assert isinstance(lines, tuple)
+    assert lines == order.lines
+
+
+def test_order_rejects_mixed_currencies(
+    manufacturer: Manufacturer, product: Product
+) -> None:
+    euro_product = Product("euro", "Euro item", manufacturer, Decimal("1"), "EUR")
+    order = Order("order-1")
+    order.add_product(product)
+
+    with pytest.raises(ValueError, match="same currency"):
+        order.add_product(euro_product)
+
+    assert len(order.lines) == 1
+
+
+@pytest.mark.parametrize("quantity", [0, -1])
+def test_order_rejects_non_positive_quantity(
+    product: Product, quantity: int
+) -> None:
+    with pytest.raises(ValueError, match="quantity"):
+        Order("order-1").add_product(product, quantity)
+
+
+@pytest.mark.parametrize("quantity", [True, 1.5, "2"])
+def test_order_rejects_non_integer_quantity(
+    product: Product, quantity: object
+) -> None:
+    with pytest.raises(TypeError, match="quantity"):
+        Order("order-1").add_product(product, quantity)  # type: ignore[arg-type]
+
+
+def test_order_rejects_non_product_input() -> None:
+    with pytest.raises(TypeError, match="product"):
+        Order("order-1").add_product("widget")  # type: ignore[arg-type]
+
+
+def test_same_product_id_with_changed_snapshot_is_rejected(
+    manufacturer: Manufacturer, product: Product
+) -> None:
+    changed_product = Product(
+        "widget", "New widget", manufacturer, Decimal("11"), "USD"
+    )
+    order = Order("order-1")
+    order.add_product(product)
+
+    with pytest.raises(ValueError, match="conflicting"):
+        order.add_product(changed_product)
+
+    assert order.lines[0].quantity == 1
+    assert order.total == Decimal("10.25")
+
+
+def test_remove_product_returns_true_and_updates_total(
+    product: Product, second_product: Product
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+    order.add_product(second_product)
+
+    assert order.remove_product(" widget ") is True
+    assert [line.product_id for line in order.lines] == ["gadget"]
+    assert order.total == Decimal("2.50")
+
+
+def test_remove_missing_product_returns_false(product: Product) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    assert order.remove_product("missing") is False
+    assert len(order.lines) == 1
+
+
+@pytest.mark.parametrize("product_id", ["", " "])
+def test_remove_product_rejects_empty_identifier(product_id: str) -> None:
+    with pytest.raises(ValueError, match="product_id"):
+        Order("order-1").remove_product(product_id)
+
+
+def test_remove_product_rejects_non_string_identifier() -> None:
+    with pytest.raises(TypeError, match="product_id"):
+        Order("order-1").remove_product(123)  # type: ignore[arg-type]
+
+
+def test_cannot_submit_empty_order() -> None:
+    order = Order("order-1")
+
+    with pytest.raises(InvalidOrderStateError, match="empty"):
+        order.submit()
+
+    assert order.status is OrderStatus.DRAFT
+
+
+def test_submit_and_approve_follow_valid_lifecycle(product: Product) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    order.submit()
+    assert order.status is OrderStatus.SUBMITTED
+
+    order.approve()
+    assert order.status is OrderStatus.APPROVED
+
+
+def test_draft_order_can_be_cancelled() -> None:
+    order = Order("order-1")
+
+    order.cancel()
+
+    assert order.status is OrderStatus.CANCELLED
+
+
+def test_submitted_order_can_be_cancelled(product: Product) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+    order.submit()
+
+    order.cancel()
+
+    assert order.status is OrderStatus.CANCELLED
+
+
+def test_only_draft_order_can_be_submitted_again(product: Product) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+    order.submit()
+
+    with pytest.raises(InvalidOrderStateError):
+        order.submit()
+
+
+@pytest.mark.parametrize(
+    "initial_status",
+    [OrderStatus.DRAFT, OrderStatus.APPROVED, OrderStatus.CANCELLED],
+)
+def test_only_submitted_order_can_be_approved(
+    product: Product, initial_status: OrderStatus
+) -> None:
+    order = Order("order-1")
+    if initial_status is OrderStatus.APPROVED:
+        order.add_product(product)
+        order.submit()
+        order.approve()
+    elif initial_status is OrderStatus.CANCELLED:
+        order.cancel()
+
+    with pytest.raises(InvalidOrderStateError):
+        order.approve()
+
+
+@pytest.mark.parametrize(
+    "terminal_status", [OrderStatus.APPROVED, OrderStatus.CANCELLED]
+)
+def test_terminal_order_cannot_be_cancelled_again(
+    product: Product, terminal_status: OrderStatus
+) -> None:
+    order = Order("order-1")
+    if terminal_status is OrderStatus.APPROVED:
+        order.add_product(product)
+        order.submit()
+        order.approve()
+    else:
+        order.cancel()
+
+    with pytest.raises(InvalidOrderStateError):
+        order.cancel()
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["add", "remove"],
+)
+def test_submitted_order_cannot_be_modified(
+    product: Product, operation: str
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+    order.submit()
+
+    with pytest.raises(InvalidOrderStateError):
+        if operation == "add":
+            order.add_product(product)
+        else:
+            order.remove_product(product.product_id)
+
+
+@pytest.mark.parametrize(
+    "status",
+    [OrderStatus.APPROVED, OrderStatus.CANCELLED],
+)
+def test_terminal_order_cannot_be_modified(
+    product: Product, status: OrderStatus
+) -> None:
+    order = Order("order-1")
+    if status is OrderStatus.APPROVED:
+        order.add_product(product)
+        order.submit()
+        order.approve()
+    else:
+        order.cancel()
+
+    with pytest.raises(InvalidOrderStateError):
+        order.add_product(product)
+    with pytest.raises(InvalidOrderStateError):
+        order.remove_product("widget")
+
+
+def test_order_preserves_product_and_manufacturer_snapshot_after_creation(
+    manufacturer: Manufacturer,
+) -> None:
+    product = Product("widget", "Widget", manufacturer, Decimal("3.00"), "USD")
+    order = Order("order-1")
+    order.add_product(product, 2)
+
+    assert order.lines[0].manufacturer_id == manufacturer.manufacturer_id
+    assert order.lines[0].manufacturer_name == manufacturer.name
+    assert order.total == Decimal("6.00")
