@@ -8,7 +8,6 @@ from clean_code.validation.mapping import (
 )
 from clean_code.validation.models import (
     CurrencyCode,
-    InputModel,
     NonEmptyString,
     NonNegativeAmount,
     OrderInput,
@@ -19,7 +18,6 @@ from clean_code.validation.models import (
 
 __all__ = [
     "CurrencyCode",
-    "InputModel",
     "NonEmptyString",
     "NonNegativeAmount",
     "OrderInput",
