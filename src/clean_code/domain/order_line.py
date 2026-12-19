@@ -66,6 +66,33 @@ class OrderLine:
             currency=product.currency,
         )
 
+    def with_added_quantity(self, quantity: int) -> OrderLine:
+        """Return a new line with an increased quantity."""
+        if not isinstance(quantity, int) or isinstance(quantity, bool):
+            raise TypeError("quantity must be an integer")
+        if quantity <= 0:
+            raise ValueError("quantity must be greater than zero")
+        return OrderLine(
+            product_id=self.product_id,
+            product_name=self.product_name,
+            manufacturer_id=self.manufacturer_id,
+            manufacturer_name=self.manufacturer_name,
+            quantity=self.quantity + quantity,
+            unit_price=self.unit_price,
+            currency=self.currency,
+        )
+
+    def has_same_product_snapshot(self, other: OrderLine) -> bool:
+        """Compare product and commercial snapshot fields, excluding quantity."""
+        return (
+            self.product_id == other.product_id
+            and self.product_name == other.product_name
+            and self.manufacturer_id == other.manufacturer_id
+            and self.manufacturer_name == other.manufacturer_name
+            and self.unit_price == other.unit_price
+            and self.currency == other.currency
+        )
+
     @property
     def total(self) -> Decimal:
         """Return the line total without floating-point arithmetic."""
