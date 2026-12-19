@@ -168,9 +168,15 @@ checks used by CI:
 
 ```bash
 ruff check .
-ruff format --check .
+ruff format .
+git diff --exit-code -- .
 mypy
 ```
+
+The formatting check intentionally runs `ruff format .` and then verifies that
+formatting introduced no tracked changes with `git diff --exit-code -- .`.
+If the diff check fails, review and commit the formatter's changes before
+rerunning the checks. This mirrors the CI workflow exactly.
 
 ## Continuous integration
 
