@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Any, cast
 
 import pytest
+from pydantic import ValidationError
 
 from clean_code.domain import (
     InvalidOrderStateError,
@@ -39,12 +40,12 @@ def test_new_order_is_empty_draft_with_zero_total() -> None:
 
 @pytest.mark.parametrize("order_id", ["", " ", "\n"])
 def test_order_rejects_empty_identifier(order_id: str) -> None:
-    with pytest.raises(ValueError, match="order_id"):
+    with pytest.raises(ValidationError, match="order_id"):
         Order(order_id)
 
 
 def test_order_rejects_non_string_identifier() -> None:
-    with pytest.raises(TypeError, match="order_id"):
+    with pytest.raises(ValidationError, match="order_id"):
         Order(cast(Any, 123))
 
 
@@ -98,13 +99,13 @@ def test_order_rejects_mixed_currencies(
 
 @pytest.mark.parametrize("quantity", [0, -1])
 def test_order_rejects_non_positive_quantity(product: Product, quantity: int) -> None:
-    with pytest.raises(ValueError, match="quantity"):
+    with pytest.raises(ValidationError, match="quantity"):
         Order("order-1").add_product(product, quantity)
 
 
 @pytest.mark.parametrize("quantity", [True, 1.5, "2"])
 def test_order_rejects_non_integer_quantity(product: Product, quantity: object) -> None:
-    with pytest.raises(TypeError, match="quantity"):
+    with pytest.raises(ValidationError, match="quantity"):
         Order("order-1").add_product(product, cast(Any, quantity))
 
 
@@ -151,12 +152,12 @@ def test_remove_missing_product_returns_false(product: Product) -> None:
 
 @pytest.mark.parametrize("product_id", ["", " "])
 def test_remove_product_rejects_empty_identifier(product_id: str) -> None:
-    with pytest.raises(ValueError, match="product_id"):
+    with pytest.raises(ValidationError, match="product_id"):
         Order("order-1").remove_product(product_id)
 
 
 def test_remove_product_rejects_non_string_identifier() -> None:
-    with pytest.raises(TypeError, match="product_id"):
+    with pytest.raises(ValidationError, match="product_id"):
         Order("order-1").remove_product(cast(Any, 123))
 
 
@@ -305,3 +306,32 @@ def test_order_preserves_product_and_manufacturer_snapshot_after_creation(
     assert order.lines[0].manufacturer_id == manufacturer.manufacturer_id
     assert order.lines[0].manufacturer_name == manufacturer.name
     assert order.total == Decimal("6.00")
+
+
+
+def test_order_identifier_cannot_be_changed() -> None:
+    order = Order("order-1")
+
+    with pytest.raises(ValidationError):
+        order.order_id = "order-2"
+
+
+def test_order_state_is_not_exposed_for_direct_mutation(product: Product) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    with pytest.raises(ValidationError):
+        order.status = OrderStatus.APPROVED
+
+
+def test_order_lines_collection_cannot_be_mutated_through_property(
+    product: Product,
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    exposed_lines = order.lines
+
+    assert isinstance(exposed_lines, tuple)
+    assert not hasattr(exposed_lines, "append")
+    assert len(order.lines) == 1
