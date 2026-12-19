@@ -6,7 +6,6 @@ from application import (
     AlreadyExistsError,
     NotFoundError,
     OrderService,
-    ProductService,
     RequestedLine,
 )
 from domain import (
@@ -34,8 +33,8 @@ def product() -> Product:
 
 @pytest.fixture
 def service(product: Product) -> OrderService:
-    products = ProductService(InMemoryProductRepository())
-    products.create(product)
+    products = InMemoryProductRepository()
+    products.save(product)
     service = OrderService(InMemoryOrderRepository(), products)
     service.create("order-1")
     return service

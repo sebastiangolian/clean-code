@@ -19,12 +19,12 @@ def create_app(
     products: ProductRepository | None = None,
     orders: OrderRepository | None = None,
 ) -> FastAPI:
-    product_service = ProductService(
-        InMemoryProductRepository() if products is None else products
-    )
-    order_service = OrderService(
-        InMemoryOrderRepository() if orders is None else orders, product_service
-    )
+    if products is None:
+        products = InMemoryProductRepository()
+    if orders is None:
+        orders = InMemoryOrderRepository()
+    product_service = ProductService(products)
+    order_service = OrderService(orders, products)
 
     app = FastAPI(title="clean-code")
     app.include_router(create_product_router(product_service))
