@@ -10,7 +10,6 @@ from pydantic import (
     StrictStr,
 )
 
-
 NonEmptyString = Annotated[
     StrictStr,
     Field(
