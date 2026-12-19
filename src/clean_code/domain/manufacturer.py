@@ -1,21 +1,14 @@
-"""Manufacturer entity and its domain invariants."""
-
 from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
+
+
 class Manufacturer:
-    """A manufacturer entity whose identity is its stable manufacturer ID.
-
-    The identifier and name are normalized by trimming surrounding whitespace.
-    Equality and hashing use the identifier, while descriptive data is immutable.
-    """
-
     manufacturer_id: str
     name: str = field(compare=False)
 
     def __post_init__(self) -> None:
-        """Validate and normalize manufacturer identity and name."""
         if not isinstance(self.manufacturer_id, str):
             raise TypeError("manufacturer_id must be a string")
         if not isinstance(self.name, str):

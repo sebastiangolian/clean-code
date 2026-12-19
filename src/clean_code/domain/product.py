@@ -1,5 +1,3 @@
-"""Product entity and its commercial domain invariants."""
-
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -11,12 +9,6 @@ _CURRENCY_PATTERN = re.compile(r"[A-Z]{3}", re.ASCII)
 
 @dataclass(frozen=True, slots=True)
 class Product:
-    """A product entity associated with exactly one manufacturer.
-
-    Product identity is its stable product ID. Commercial data uses Decimal
-    and a normalized three-letter currency code. All fields are immutable.
-    """
-
     product_id: str
     name: str = field(compare=False)
     manufacturer: Manufacturer = field(compare=False)
@@ -24,7 +16,6 @@ class Product:
     currency: str = field(compare=False)
 
     def __post_init__(self) -> None:
-        """Validate and normalize product identity and commercial data."""
         if not isinstance(self.product_id, str):
             raise TypeError("product_id must be a string")
         if not isinstance(self.name, str):

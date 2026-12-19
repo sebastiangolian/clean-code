@@ -1,5 +1,3 @@
-"""Tests for explicit conversions between request and domain models."""
-
 from decimal import Decimal
 
 import pytest

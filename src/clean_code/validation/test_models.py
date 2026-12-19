@@ -1,5 +1,3 @@
-"""Tests for structural validation of external request data."""
-
 from decimal import Decimal
 
 import pytest
@@ -30,6 +28,8 @@ def test_manufacturer_input_strips_required_text() -> None:
         {"name": "Acme"},
     ],
 )
+
+
 def test_manufacturer_input_rejects_missing_or_blank_fields(
     payload: dict[str, str],
 ) -> None:

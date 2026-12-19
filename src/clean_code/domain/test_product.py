@@ -41,6 +41,8 @@ def test_product_rejects_empty_name(manufacturer: Manufacturer, name: str) -> No
 @pytest.mark.parametrize(
     "price", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity")]
 )
+
+
 def test_product_rejects_invalid_price(
     manufacturer: Manufacturer, price: Decimal
 ) -> None:
@@ -75,6 +77,8 @@ def test_product_requires_manufacturer_instance() -> None:
         ("widget", "Widget", Decimal("1"), 123),
     ],
 )
+
+
 def test_product_rejects_invalid_field_types(
     manufacturer: Manufacturer,
     product_id: object,

@@ -1,5 +1,3 @@
-"""Immutable order line value object."""
-
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -7,9 +5,9 @@ from clean_code.domain.product import Product
 
 
 @dataclass(frozen=True, slots=True)
-class OrderLine:
-    """A commercial snapshot of one product within an order."""
 
+
+class OrderLine:
     product_id: str
     product_name: str
     manufacturer_id: str
@@ -19,7 +17,6 @@ class OrderLine:
     currency: str
 
     def __post_init__(self) -> None:
-        """Ensure the line contains a valid product snapshot and quantity."""
         for field_name in (
             "product_id",
             "product_name",
@@ -53,7 +50,6 @@ class OrderLine:
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderLine:
-        """Create a line by capturing the product's current commercial data."""
         if not isinstance(product, Product):
             raise TypeError("product must be a Product")
         return cls(
@@ -67,7 +63,6 @@ class OrderLine:
         )
 
     def with_added_quantity(self, quantity: int) -> OrderLine:
-        """Return a new line with an increased quantity."""
         if not isinstance(quantity, int) or isinstance(quantity, bool):
             raise TypeError("quantity must be an integer")
         if quantity <= 0:
@@ -83,7 +78,6 @@ class OrderLine:
         )
 
     def has_same_product_snapshot(self, other: OrderLine) -> bool:
-        """Compare product and commercial snapshot fields, excluding quantity."""
         return (
             self.product_id == other.product_id
             and self.product_name == other.product_name
@@ -95,5 +89,4 @@ class OrderLine:
 
     @property
     def total(self) -> Decimal:
-        """Return the line total without floating-point arithmetic."""
         return self.unit_price * self.quantity

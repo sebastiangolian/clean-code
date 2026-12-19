@@ -10,6 +10,8 @@ from clean_code.domain import Manufacturer
     ("manufacturer_id", "name"),
     [("acme", "Acme Ltd."), ("  acme-2  ", "  Example Corp  ")],
 )
+
+
 def test_manufacturer_accepts_and_normalizes_valid_data(
     manufacturer_id: str, name: str
 ) -> None:
@@ -35,6 +37,8 @@ def test_manufacturer_rejects_empty_name(name: str) -> None:
     ("manufacturer_id", "name"),
     [(1, "Acme"), ("acme", None)],
 )
+
+
 def test_manufacturer_rejects_non_string_fields(
     manufacturer_id: object, name: object
 ) -> None:
