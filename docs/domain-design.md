@@ -2,15 +2,38 @@
 
 ## Scope and dependency direction
 
-The project separates the business domain from structural validation of external
-input. The `clean_code.domain` package models manufacturers, products, order lines,
-and orders. Pydantic v2 provides field validation and model configuration; aggregate
-business rules remain in domain methods.
+The `clean_code.domain` package models manufacturers, products, order lines, and
+orders using Pydantic v2. Pydantic validates field types and structural constraints
+in both domain and input models. Domain methods remain responsible for business
+invariants and state transitions.
 
-The `clean_code.validation` package is an application boundary built with Pydantic
-v2. It validates incoming data and explicitly maps validated models to domain
-objects. Both domain and input contracts use Pydantic; mapping code is responsible
-for converting permissive external representations into validated domain objects.
+The `clean_code.validation` package defines application-facing request contracts
+and explicit conversions. It is not a second implementation of domain validation:
+shared annotated field types are reused where their semantics match, and mapping
+remains only where input and domain responsibilities differ.
+
+## Shared Pydantic model configuration
+
+`clean_code.base.DomainModel` is the common base for immutable domain entities and
+value objects. Its configuration is:
+
+- `frozen=True`: fields cannot be reassigned after construction;
+- `extra="forbid"`: undeclared input fields are rejected;
+- `str_strip_whitespace=True`: surrounding whitespace is removed from string fields;
+- `validate_assignment=True`: assignments on mutable subclasses are validated.
+
+The base retains the public positional construction style used by the original
+dataclasses while also supporting keyword arguments and Pydantic APIs such as
+`model_validate()` and `model_dump()`. `MutableDomainModel` overrides only
+`frozen=False`; it is used for intentionally mutable input contracts. The domain
+aggregate does not expose mutable state through public model fields.
+
+Shared aliases in `clean_code.domain.types` define reusable constraints:
+non-empty strict strings, normalized non-empty identifiers, positive strict
+integers, finite non-negative `Decimal` amounts, and canonical currency snapshots.
+The field aliases centralize type-level constraints, while model-specific validators
+implement normalization such as uppercasing product currencies. Strict quantity
+validation rejects booleans as well as non-integer values.
 
 ## Domain model and responsibilities
 
@@ -71,12 +94,11 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
   └──── cancel ─────────┴──── cancel ─────> CANCELLED
 ```
 
-## Input validation boundary (Pydantic v2)
-
-### Purpose and models
+## Input validation boundary
 
 External request data is structurally validated in `clean_code.validation.models`.
-The package defines typed Pydantic `BaseModel` contracts:
+The contracts inherit from `MutableDomainModel` and use Pydantic v2 field
+constraints. The package defines:
 
 | Model | Input contract |
 | --- | --- |
@@ -169,8 +191,9 @@ existing aggregate state or business invariants.
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
 - **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
   stable identifiers. Descriptive and commercial fields do not redefine identity.
-- **DIP / dependency direction:** domain rules depend on standard-library values and
-  other domain models; Pydantic provides structural validation for domain fields.
+- **DIP / dependency direction:** domain rules depend on standard-library values
+  and other domain models; Pydantic is the validation mechanism for domain fields,
+  not an infrastructure integration.
 - **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
   are introduced without a genuine substitution boundary.
 - **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
