@@ -1,4 +1,3 @@
-
 from clean_code.validation.mapping import (
     manufacturer_from_domain,
     manufacturer_to_domain,
@@ -20,6 +19,7 @@ from clean_code.validation.models import (
     PositiveQuantity,
     ProductInput,
 )
+
 
 __all__ = [
     "CurrencyCode",
