@@ -1,41 +1,23 @@
 from decimal import Decimal
 from typing import Annotated
 
+from pydantic import BeforeValidator, Field
+
 from clean_code.base import MutableDomainModel
 from clean_code.domain.manufacturer import Manufacturer
-from pydantic import (
-    BeforeValidator,
-    Field,
-    StrictInt,
-    StrictStr,
+from clean_code.domain.types import (
+    CurrencyCode,
+    NonEmptyText,
+    PositiveQuantity,
 )
 
-NonEmptyString = Annotated[
-    StrictStr,
-    Field(
-        min_length=1,
-        description="Required text; surrounding whitespace is removed.",
-    ),
-]
-
-
-def normalize_currency(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("currency must be a string")
-    return value.strip().upper()
+NonEmptyString = NonEmptyText
 
 
 def reject_binary_float(value: object) -> object:
     if isinstance(value, (float, bool)):
         raise ValueError("amount must be supplied as a decimal or integer value")
     return value
-
-
-CurrencyCode = Annotated[
-    StrictStr,
-    BeforeValidator(normalize_currency),
-    Field(pattern=r"^[A-Z]{3}$", description="Three-letter uppercase currency code."),
-]
 
 
 NonNegativeAmount = Annotated[
@@ -46,12 +28,6 @@ NonNegativeAmount = Annotated[
         allow_inf_nan=False,
         description="Finite, non-negative monetary amount.",
     ),
-]
-
-
-PositiveQuantity = Annotated[
-    StrictInt,
-    Field(gt=0, description="Positive whole-number quantity."),
 ]
 
 
