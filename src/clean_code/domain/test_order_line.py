@@ -137,3 +137,27 @@ def test_order_line_strips_required_text_fields() -> None:
     assert line.product_name == "Widget"
     assert line.manufacturer_id == "acme"
     assert line.manufacturer_name == "Acme Ltd."
+
+
+@pytest.mark.parametrize("currency", ["usd", "US", "USDD", "PL€", ""])
+def test_order_line_rejects_noncanonical_currency(
+    product: Product, currency: str
+) -> None:
+    values = OrderLine.from_product(product).model_dump()
+    values["currency"] = currency
+
+    with pytest.raises(ValidationError):
+        OrderLine.model_validate(values)
+
+
+def test_order_line_model_dump_round_trip(product: Product) -> None:
+    line = OrderLine.from_product(product, quantity=4)
+
+    assert OrderLine.model_validate(line.model_dump()) == line
+
+
+def test_order_line_quantity_addition_rejects_boolean(product: Product) -> None:
+    line = OrderLine.from_product(product)
+
+    with pytest.raises(ValidationError):
+        line.with_added_quantity(cast(Any, True))
