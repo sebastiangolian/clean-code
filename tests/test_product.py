@@ -66,7 +66,9 @@ def test_product_rejects_invalid_currency(
 
 def test_product_requires_manufacturer_instance() -> None:
     with pytest.raises(TypeError, match="manufacturer"):
-        Product("widget", "Widget", "Acme", Decimal("1"), "USD")  # type: ignore[arg-type]
+        Product(  # type: ignore[arg-type]
+            "widget", "Widget", "Acme", Decimal("1"), "USD"
+        )
 
 
 @pytest.mark.parametrize(
