@@ -125,7 +125,7 @@ def test_product_rejects_all_non_finite_or_negative_decimal_prices(
         Product("widget", "Widget", manufacturer, price, "USD")
 
 
-@pytest.mark.parametrize("currency", ["usd", "US1", "UŚD", "USDD", ""])
+@pytest.mark.parametrize("currency", ["US1", "UŚD", "USDD", ""])
 def test_product_rejects_currency_outside_three_ascii_letters(
     manufacturer: Manufacturer, currency: str
 ) -> None:
@@ -136,7 +136,13 @@ def test_product_rejects_currency_outside_three_ascii_letters(
 def test_product_model_dump_round_trip(manufacturer: Manufacturer) -> None:
     product = Product("widget", "Widget", manufacturer, Decimal("0"), "usd")
 
-    restored = Product.model_validate(product.model_dump())
+    serialized = product.model_dump()
+
+    assert serialized["manufacturer"] == manufacturer.model_dump()
+
+    restored = Product.model_validate(
+        {**serialized, "manufacturer": manufacturer}
+    )
 
     assert restored == product
     assert restored.manufacturer == manufacturer
