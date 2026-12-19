@@ -30,16 +30,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Run unit tests
-        run: python -m pytest
+      - name: Run colocated unit tests
+        run: python -m pytest src/clean_code
 
-      - name: Lint with Ruff
-        run: ruff check .
+      - name: Lint source and colocated tests with Ruff
+        run: ruff check src/clean_code
 
       - name: Check formatting with Ruff
-        run: |
-          ruff format .
-          git diff --exit-code -- .
+        run: ruff format --check src/clean_code
 
       - name: Check types with mypy
-        run: mypy
+        run: mypy src/clean_code
