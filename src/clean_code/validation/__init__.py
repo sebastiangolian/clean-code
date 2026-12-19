@@ -1,3 +1,4 @@
+from clean_code.domain.types import CurrencyCode, PositiveQuantity
 from clean_code.validation.mapping import (
     order_from_domain,
     order_line_from_domain,
@@ -7,12 +8,10 @@ from clean_code.validation.mapping import (
     product_to_domain,
 )
 from clean_code.validation.models import (
-    CurrencyCode,
     NonEmptyString,
     NonNegativeAmount,
     OrderInput,
     OrderLineInput,
-    PositiveQuantity,
     ProductInput,
 )
 
