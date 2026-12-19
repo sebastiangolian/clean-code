@@ -65,15 +65,20 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
 
 ## SOLID / Clean Code decisions
 
-- **SRP:** manufacturer, product, line, and order each have one domain responsibility.
-- **OCP / DIP:** domain rules are independent of persistence and external services;
-  future application services can depend on domain abstractions without adding
-  infrastructure imports here.
-- **LSP / ISP:** expose small, typed domain operations; avoid speculative interfaces
-  until a real substitution boundary exists.
-- Prefer immutable value objects and immutable product commercial snapshots. Keep
-  mutation of aggregate state private to `Order` methods.
-- Keep calculations deterministic and side-effect free.
+- **SRP:** manufacturer and product own their identity and validated data; order lines
+  own immutable commercial snapshots; `Order` owns the collection and lifecycle.
+- **Entity identity:** `Manufacturer` and `Product` equality and hashing use their
+  stable identifiers. Descriptive and commercial fields do not redefine identity.
+- **OCP / DIP:** domain rules depend only on Python standard-library types and other
+  domain models. Persistence, transport, clocks, and external services are absent.
+- **LSP / ISP:** public APIs are small and explicitly typed. No speculative interfaces
+  are introduced without a genuine substitution boundary.
+- **Encapsulation:** order lines are exposed as a tuple snapshot; only `Order` methods
+  can change its internal collection or status through the supported public API.
+- **Immutability:** manufacturer, product, and order-line objects are frozen value
+  snapshots. `Order` remains mutable because it is the lifecycle-owning aggregate.
+- **Determinism:** monetary calculations use `Decimal`; domain methods have no external
+  side effects.
 
 ## Intended package shape
 
