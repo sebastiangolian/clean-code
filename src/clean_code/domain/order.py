@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Annotated, overload
+from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field, PrivateAttr, TypeAdapter
 
@@ -22,14 +22,9 @@ class Order(MutableDomainModel):
     _lines: list[OrderLine] = PrivateAttr(default_factory=list)
     _status: OrderStatus = PrivateAttr(default=OrderStatus.DRAFT)
 
-    @overload
-    def __init__(self, order_id: NonEmptyText) -> None: ...
+    if TYPE_CHECKING:
 
-    @overload
-    def __init__(self, *, order_id: NonEmptyText) -> None: ...
-
-    def __init__(self, *args: object, **data: object) -> None:
-        super().__init__(*args, **data)
+        def __init__(self, order_id: NonEmptyText) -> None: ...
 
     @property
     def status(self) -> OrderStatus:

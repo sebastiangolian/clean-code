@@ -1,4 +1,4 @@
-from typing import overload
+from typing import TYPE_CHECKING
 
 from clean_code.base import DomainModel
 from clean_code.domain.types import NonEmptyText
@@ -8,16 +8,11 @@ class Manufacturer(DomainModel):
     manufacturer_id: NonEmptyText
     name: NonEmptyText
 
-    @overload
-    def __init__(self, manufacturer_id: NonEmptyText, name: NonEmptyText) -> None: ...
+    if TYPE_CHECKING:
 
-    @overload
-    def __init__(
-        self, *, manufacturer_id: NonEmptyText, name: NonEmptyText
-    ) -> None: ...
-
-    def __init__(self, *args: object, **data: object) -> None:
-        super().__init__(*args, **data)
+        def __init__(
+            self, manufacturer_id: NonEmptyText, name: NonEmptyText
+        ) -> None: ...
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Manufacturer):
