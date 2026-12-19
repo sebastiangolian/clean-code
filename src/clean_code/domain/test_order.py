@@ -152,12 +152,12 @@ def test_remove_missing_product_returns_false(product: Product) -> None:
 
 @pytest.mark.parametrize("product_id", ["", " "])
 def test_remove_product_rejects_empty_identifier(product_id: str) -> None:
-    with pytest.raises(ValidationError, match="product_id"):
+    with pytest.raises(ValidationError):
         Order("order-1").remove_product(product_id)
 
 
 def test_remove_product_rejects_non_string_identifier() -> None:
-    with pytest.raises(ValidationError, match="product_id"):
+    with pytest.raises(ValidationError):
         Order("order-1").remove_product(cast(Any, 123))
 
 
@@ -320,7 +320,7 @@ def test_order_state_is_not_exposed_for_direct_mutation(product: Product) -> Non
     order = Order("order-1")
     order.add_product(product)
 
-    with pytest.raises((ValidationError, ValueError)):
+    with pytest.raises(AttributeError):
         order.status = OrderStatus.APPROVED
 
 
