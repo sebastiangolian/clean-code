@@ -41,7 +41,7 @@ class Product(DomainModel):
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Product):
-            return NotImplemented
+            return False
         return self.product_id == other.product_id
 
     def __hash__(self) -> int:
