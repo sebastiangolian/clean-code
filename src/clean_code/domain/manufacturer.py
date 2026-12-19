@@ -3,7 +3,6 @@
     name: str = field(compare=False)
 
     def __post_init__(self) -> None:
-        """Validate and normalize manufacturer identity and name."""
         if not isinstance(self.manufacturer_id, str):
             raise TypeError("manufacturer_id must be a string")
         if not isinstance(self.name, str):
