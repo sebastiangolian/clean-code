@@ -1,6 +1,5 @@
 from application.errors import (
     AlreadyExistsError,
-    ApplicationError,
     NotFoundError,
 )
 from application.events import EventPublisher
@@ -9,7 +8,6 @@ from application.product_service import ProductService
 
 __all__ = [
     "AlreadyExistsError",
-    "ApplicationError",
     "EventPublisher",
     "NotFoundError",
     "OrderService",

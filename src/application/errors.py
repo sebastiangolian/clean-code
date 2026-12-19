@@ -1,10 +1,6 @@
-class ApplicationError(Exception):
+class NotFoundError(Exception):
     pass
 
 
-class NotFoundError(ApplicationError):
-    pass
-
-
-class AlreadyExistsError(ApplicationError):
+class AlreadyExistsError(Exception):
     pass
