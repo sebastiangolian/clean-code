@@ -45,6 +45,7 @@ Pydantic is a runtime dependency. pytest, Ruff, and mypy are development depende
 │           ├── test_models.py
 │           ├── mapping.py
 │           └── test_mapping.py
+├── Makefile
 ├── pyproject.toml
 └── README.md
 ```
@@ -74,6 +75,9 @@ Install the package and development tools:
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
+
+Alternatively, `make setup` creates `.venv` with `python3.15` and installs the
+package with development tools. Run `make` to list all targets.
 
 ## Domain architecture
 
@@ -276,6 +280,16 @@ python -m pytest
 ruff check src/clean_code
 ruff format --check src/clean_code
 mypy src/clean_code
+```
+
+The same checks are available through `make`:
+
+```bash
+make test       # pytest
+make lint       # ruff check and ruff format --check
+make typecheck  # strict mypy
+make check      # everything the CI runs
+make format     # apply Ruff fixes and formatting
 ```
 
 Pytest discovers colocated `test_*.py` modules below `src/clean_code`.
