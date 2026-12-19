@@ -218,8 +218,6 @@ def test_only_draft_order_can_be_submitted_again(product: Product) -> None:
     "initial_status",
     [OrderStatus.DRAFT, OrderStatus.APPROVED, OrderStatus.CANCELLED],
 )
-
-
 def test_only_submitted_order_can_be_approved(
     product: Product, initial_status: OrderStatus
 ) -> None:
@@ -238,8 +236,6 @@ def test_only_submitted_order_can_be_approved(
 @pytest.mark.parametrize(
     "terminal_status", [OrderStatus.APPROVED, OrderStatus.CANCELLED]
 )
-
-
 def test_terminal_order_cannot_be_cancelled_again(
     product: Product, terminal_status: OrderStatus
 ) -> None:
@@ -259,8 +255,6 @@ def test_terminal_order_cannot_be_cancelled_again(
     "operation",
     ["add", "remove"],
 )
-
-
 def test_submitted_order_cannot_be_modified(product: Product, operation: str) -> None:
     order = Order("order-1")
     order.add_product(product)
@@ -277,8 +271,6 @@ def test_submitted_order_cannot_be_modified(product: Product, operation: str) ->
     "status",
     [OrderStatus.APPROVED, OrderStatus.CANCELLED],
 )
-
-
 def test_terminal_order_cannot_be_modified(
     product: Product, status: OrderStatus
 ) -> None:
@@ -306,7 +298,6 @@ def test_order_preserves_product_and_manufacturer_snapshot_after_creation(
     assert order.lines[0].manufacturer_id == manufacturer.manufacturer_id
     assert order.lines[0].manufacturer_name == manufacturer.name
     assert order.total == Decimal("6.00")
-
 
 
 def test_order_identifier_cannot_be_changed() -> None:
