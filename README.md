@@ -61,6 +61,8 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 ```
 
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
+Allowed transitions are declared in one table in `domain/order.py`, so a new
+status changes that table rather than several methods.
 Domain errors derive from `DomainError`: invalid transitions raise
 `InvalidOrderStateError`, and broken rules such as mixed currencies raise
 `BusinessRuleError`. `Order.restore()` rebuilds a stored order and checks the same

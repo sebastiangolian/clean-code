@@ -171,3 +171,8 @@ def test_restore_enforces_order_rules(
 
     with pytest.raises(BusinessRuleError, match="same currency"):
         Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *euro_order.items])
+
+
+def test_transition_error_names_both_statuses(draft: Order) -> None:
+    with pytest.raises(InvalidOrderStateError, match="from 'draft' to 'approved'"):
+        draft.approve()

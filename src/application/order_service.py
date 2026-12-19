@@ -2,9 +2,8 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from application.errors import AlreadyExistsError, NotFoundError
-from application.product_service import require_product
 from application.repositories import OrderRepository, ProductRepository
-from domain import Order
+from domain import Order, Product
 
 
 class RequestedItem(NamedTuple):
@@ -22,9 +21,7 @@ class OrderService:
             raise AlreadyExistsError(f"order '{order_id}' already exists")
         order = Order(order_id)
         for item in items:
-            order.add_item(
-                require_product(self._products, item.product_id), item.quantity
-            )
+            order.add_item(self._get_product(item.product_id), item.quantity)
         self._orders.save(order)
         return order
 
@@ -37,9 +34,7 @@ class OrderService:
     def add_item(self, order_id: str, product_id: str, quantity: int) -> Order:
         return self._change(
             order_id,
-            lambda order: order.add_item(
-                require_product(self._products, product_id), quantity
-            ),
+            lambda order: order.add_item(self._get_product(product_id), quantity),
         )
 
     def remove_item(self, order_id: str, product_id: str) -> Order:
@@ -53,6 +48,12 @@ class OrderService:
 
     def cancel(self, order_id: str) -> Order:
         return self._change(order_id, Order.cancel)
+
+    def _get_product(self, product_id: str) -> Product:
+        product = self._products.get(product_id)
+        if product is None:
+            raise NotFoundError(f"product '{product_id}' was not found")
+        return product
 
     def _change(self, order_id: str, change: Callable[[Order], None]) -> Order:
         order = self.get(order_id)

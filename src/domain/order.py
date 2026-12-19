@@ -11,6 +11,13 @@ from domain.order_item import OrderItem
 from domain.order_status import OrderStatus
 from domain.product import Product
 
+_EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
+_ALLOWED_TRANSITIONS = {
+    OrderStatus.SUBMITTED: frozenset({OrderStatus.DRAFT}),
+    OrderStatus.APPROVED: frozenset({OrderStatus.SUBMITTED}),
+    OrderStatus.CANCELLED: frozenset({OrderStatus.DRAFT, OrderStatus.SUBMITTED}),
+}
+
 
 class Order(Entity):
     def __init__(self, order_id: str) -> None:
@@ -52,11 +59,11 @@ class Order(Entity):
         return sum((item.total for item in self._items), start=Decimal("0"))
 
     def add_item(self, product: Product, quantity: int = 1) -> None:
-        self._ensure_draft()
+        self._ensure_editable()
         self._merge_item(OrderItem.from_product(product, quantity))
 
     def remove_item(self, product_id: str) -> None:
-        self._ensure_draft()
+        self._ensure_editable()
         index = self._find_item_index(product_id)
         if index is None:
             raise OrderItemNotFoundError(
@@ -65,30 +72,32 @@ class Order(Entity):
         del self._items[index]
 
     def submit(self) -> None:
-        self._ensure_draft()
+        self._ensure_transition_allowed(OrderStatus.SUBMITTED)
         if not self._items:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         self._status = OrderStatus.SUBMITTED
 
     def approve(self) -> None:
-        if self._status is not OrderStatus.SUBMITTED:
-            raise InvalidOrderStateError("only a submitted order can be approved")
+        self._ensure_transition_allowed(OrderStatus.APPROVED)
         self._status = OrderStatus.APPROVED
 
     def cancel(self) -> None:
-        if self._status not in (OrderStatus.DRAFT, OrderStatus.SUBMITTED):
-            raise InvalidOrderStateError(
-                f"order cannot be cancelled while status is '{self._status.value}'"
-            )
+        self._ensure_transition_allowed(OrderStatus.CANCELLED)
         self._status = OrderStatus.CANCELLED
 
     def _identity(self) -> object:
         return self._order_id
 
-    def _ensure_draft(self) -> None:
-        if self._status is not OrderStatus.DRAFT:
+    def _ensure_editable(self) -> None:
+        if self._status not in _EDITABLE_STATUSES:
             raise InvalidOrderStateError(
-                f"order cannot be modified while status is '{self._status.value}'"
+                f"order cannot be modified while status is '{self._status}'"
+            )
+
+    def _ensure_transition_allowed(self, target: OrderStatus) -> None:
+        if self._status not in _ALLOWED_TRANSITIONS[target]:
+            raise InvalidOrderStateError(
+                f"order cannot change status from '{self._status}' to '{target}'"
             )
 
     def _merge_item(self, item: OrderItem) -> None:
