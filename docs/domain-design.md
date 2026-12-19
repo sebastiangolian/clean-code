@@ -187,3 +187,8 @@ domain objects. They should not move business rules into Pydantic validators,
 nor assume that successful request validation makes every domain operation
 valid. The domain remains the final authority and must reject an invalid
 operation independently.
+
+
+## Explicit boundary mappings
+
+Application services use the conversion functions in `clean_code.validation.mapping`: `manufacturer_to_domain`, `product_to_domain`, `order_line_to_domain`, and `order_to_domain`, with matching `*_from_domain` functions for reverse representations. The mapping layer delegates invariant checks to domain constructors and `Order.add_product`; it does not duplicate order-wide currency, duplicate-snapshot, or lifecycle rules. `OrderInput` is an order-creation contract: converting a domain order to input preserves its identifier and line snapshots but does not serialize lifecycle status. Converting that input back creates a new draft.
