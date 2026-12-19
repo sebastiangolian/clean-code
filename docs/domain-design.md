@@ -80,7 +80,9 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
 - **Determinism:** monetary calculations use `Decimal`; domain methods have no external
   side effects.
 
-## Intended package shape
+## Implemented package and public API
+
+The design above is implemented in `src/clean_code/domain/`:
 
 ```text
 src/clean_code/domain/
@@ -88,9 +90,57 @@ src/clean_code/domain/
     manufacturer.py
     product.py
     order_line.py
+    order_status.py
     order.py
 ```
 
-The package-level `__init__.py` will expose the supported public domain types.
-This document records the design; subsequent implementation steps will add the
-models, lifecycle behavior, tests, and public exports.
+Import the supported domain types from the package-level API:
+
+```python
+from decimal import Decimal
+
+from clean_code.domain import (
+    InvalidOrderStateError,
+    Manufacturer,
+    Order,
+    OrderLine,
+    OrderStatus,
+    Product,
+)
+
+manufacturer = Manufacturer("acme", "Acme Ltd.")
+product = Product("widget-001", "Widget", manufacturer, Decimal("12.50"), "PLN")
+order = Order("order-2026-001")
+order.add_product(product, quantity=2)
+order.submit()
+order.approve()
+```
+
+The implementation validates identifiers and required text, enforces positive
+integer quantities (excluding booleans), and uses finite non-negative
+`Decimal` amounts. Currency codes are normalized to uppercase three-letter
+strings; the domain validates their shape, not membership in the ISO 4217
+registry. An order rejects mixed currencies and conflicting snapshots for the
+same product ID. Removing a missing product returns `False`; removing an
+existing line returns `True`.
+
+`Manufacturer`, `Product`, and `OrderLine` are frozen dataclasses.
+`Order` is the mutable aggregate root and exposes its lines as a tuple snapshot.
+Its lifecycle is represented by `OrderStatus`; invalid state operations raise
+`InvalidOrderStateError`.
+
+The module is covered by pytest tests for construction and validation, monetary
+calculations, line aggregation and removal, lifecycle transitions, terminal
+states, and interactions between manufacturers, products, and orders. Run the
+complete suite and configured quality checks from the repository root:
+
+```bash
+python -m pytest
+ruff check .
+ruff format --check .
+mypy
+```
+
+The CI workflow runs these checks on Python 3.15. This document therefore
+describes the implemented module and its current public API, rather than a
+future implementation plan.
