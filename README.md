@@ -28,8 +28,6 @@ Pydantic is a runtime dependency. pytest, Ruff, and mypy are development depende
 ├── src/
 │   └── clean_code/
 │       ├── __init__.py
-│       ├── greetings.py
-│       ├── test_greetings.py
 │       ├── domain/
 │       │   ├── __init__.py
 │       │   ├── manufacturer.py
@@ -215,17 +213,6 @@ Adding the same product again in draft state increases its existing line quantit
 provided its product and commercial snapshot is unchanged. A conflicting snapshot
 for an existing product ID is rejected. Removing a missing product returns
 `False`; removing an existing line returns `True`.
-
-## Existing greeting example
-
-```python
-from clean_code import create_greeting
-
-print(create_greeting("Ada"))
-# Hello, Ada!
-```
-
-An empty or whitespace-only name raises `ValueError`.
 
 ## Tests and quality checks
 
