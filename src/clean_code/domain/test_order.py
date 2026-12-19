@@ -335,3 +335,63 @@ def test_order_lines_collection_cannot_be_mutated_through_property(
     assert isinstance(exposed_lines, tuple)
     assert not hasattr(exposed_lines, "append")
     assert len(order.lines) == 1
+
+
+def test_order_add_product_is_atomic_when_currency_validation_fails(
+    manufacturer: Manufacturer, product: Product
+) -> None:
+    order = Order("order-1")
+    order.add_product(product, 2)
+    euro_product = Product("euro", "Euro", manufacturer, Decimal("1"), "EUR")
+
+    with pytest.raises(ValueError, match="same currency"):
+        order.add_product(euro_product)
+
+    assert len(order.lines) == 1
+    assert order.lines[0].quantity == 2
+    assert order.total == Decimal("20.50")
+
+
+def test_order_add_product_is_atomic_when_snapshot_conflicts(
+    manufacturer: Manufacturer, product: Product
+) -> None:
+    order = Order("order-1")
+    order.add_product(product, 2)
+    changed = Product("widget", "Changed", manufacturer, Decimal("10.25"), "USD")
+
+    with pytest.raises(ValueError, match="conflicting"):
+        order.add_product(changed, 3)
+
+    assert len(order.lines) == 1
+    assert order.lines[0].quantity == 2
+
+
+def test_order_can_remove_last_line_and_reset_currency_and_total(
+    product: Product,
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+
+    assert order.remove_product("widget") is True
+    assert order.currency is None
+    assert order.total == Decimal("0")
+    assert order.lines == ()
+
+
+def test_order_can_add_another_currency_after_all_lines_are_removed(
+    manufacturer: Manufacturer, product: Product
+) -> None:
+    order = Order("order-1")
+    order.add_product(product)
+    order.remove_product(product.product_id)
+    euro_product = Product("euro", "Euro", manufacturer, Decimal("1"), "EUR")
+
+    order.add_product(euro_product)
+
+    assert order.currency == "EUR"
+    assert order.total == Decimal("1")
+
+
+def test_order_identifier_is_validated_when_constructed_from_mapping() -> None:
+    with pytest.raises(ValidationError):
+        Order.model_validate({"order_id": " ", "unexpected": True})
