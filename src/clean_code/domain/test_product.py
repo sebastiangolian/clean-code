@@ -114,7 +114,10 @@ def test_product_is_immutable(manufacturer: Manufacturer) -> None:
         cast(Any, product).name = "Changed"
 
 
-@pytest.mark.parametrize("price", [Decimal("-1"), Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")])
+@pytest.mark.parametrize(
+    "price",
+    [Decimal("-1"), Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")],
+)
 def test_product_rejects_all_non_finite_or_negative_decimal_prices(
     manufacturer: Manufacturer, price: Decimal
 ) -> None:
