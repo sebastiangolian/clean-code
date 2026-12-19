@@ -1,8 +1,8 @@
-from dataclasses import FrozenInstanceError
 from decimal import Decimal
 from typing import Any, cast
 
 import pytest
+from pydantic import ValidationError
 
 from clean_code.domain import Manufacturer, Product
 
@@ -28,7 +28,7 @@ def test_product_preserves_manufacturer_and_normalizes_fields(
 def test_product_rejects_empty_identifier(
     manufacturer: Manufacturer, product_id: str
 ) -> None:
-    with pytest.raises(ValueError, match="product_id"):
+    with pytest.raises(ValidationError, match="product_id"):
         Product(product_id, "Widget", manufacturer, Decimal("1"), "USD")
 
 
@@ -51,7 +51,7 @@ def test_product_rejects_invalid_price(
 
 
 def test_product_rejects_float_price(manufacturer: Manufacturer) -> None:
-    with pytest.raises(TypeError, match="unit_price"):
+    with pytest.raises(ValidationError, match="unit_price"):
         Product("widget", "Widget", manufacturer, cast(Any, 1.25), "USD")
 
 
@@ -110,5 +110,5 @@ def test_product_identity_is_based_on_product_id(manufacturer: Manufacturer) -> 
 def test_product_is_immutable(manufacturer: Manufacturer) -> None:
     product = Product("widget", "Widget", manufacturer, Decimal("1"), "USD")
 
-    with pytest.raises(FrozenInstanceError):
+    with pytest.raises(ValidationError):
         cast(Any, product).name = "Changed"
