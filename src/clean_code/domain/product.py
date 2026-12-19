@@ -12,7 +12,6 @@ _CURRENCY_PATTERN = re.compile(r"[A-Z]{3}", re.ASCII)
 
 
 class Product:
-
     product_id: str
     name: str = field(compare=False)
     manufacturer: Manufacturer = field(compare=False)
