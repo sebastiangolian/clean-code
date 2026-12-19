@@ -110,7 +110,7 @@ def test_order_rejects_non_integer_quantity(product: Product, quantity: object) 
 
 
 def test_order_rejects_non_product_input() -> None:
-    with pytest.raises(ValidationError, match="product"):
+    with pytest.raises(ValidationError, match="Product"):
         Order("order-1").add_product(cast(Any, "widget"))
 
 
