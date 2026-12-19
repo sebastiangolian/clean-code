@@ -1,52 +1,30 @@
-from dataclasses import dataclass
 from decimal import Decimal
+from typing import Annotated
 
-from clean_code.domain.product import Product
+from pydantic import Field, StrictInt, StrictStr, TypeAdapter
+
+from clean_code.base import DomainModel
+from clean_code.domain.product import Product, require_decimal
+
+NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
+PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
+NonNegativeAmount = Annotated[
+    Decimal,
+    Field(ge=Decimal("0"), allow_inf_nan=False),
+]
+NormalizedCurrency = Annotated[StrictStr, Field(pattern=r"^[A-Z]{3}$")]
+
+_quantity_adapter = TypeAdapter(PositiveQuantity)
 
 
-@dataclass(frozen=True, slots=True)
-
-
-class OrderLine:
-    product_id: str
-    product_name: str
-    manufacturer_id: str
-    manufacturer_name: str
-    quantity: int
-    unit_price: Decimal
-    currency: str
-
-    def __post_init__(self) -> None:
-        for field_name in (
-            "product_id",
-            "product_name",
-            "manufacturer_id",
-            "manufacturer_name",
-            "currency",
-        ):
-            value = getattr(self, field_name)
-            if not isinstance(value, str):
-                raise TypeError(f"{field_name} must be a string")
-            normalized = value.strip()
-            if not normalized:
-                raise ValueError(f"{field_name} must not be empty")
-            object.__setattr__(self, field_name, normalized)
-
-        if not isinstance(self.quantity, int) or isinstance(self.quantity, bool):
-            raise TypeError("quantity must be an integer")
-        if self.quantity <= 0:
-            raise ValueError("quantity must be greater than zero")
-        if not isinstance(self.unit_price, Decimal):
-            raise TypeError("unit_price must be a Decimal")
-        if not self.unit_price.is_finite() or self.unit_price < 0:
-            raise ValueError("unit_price must be a finite, non-negative amount")
-        if (
-            len(self.currency) != 3
-            or not self.currency.isascii()
-            or not self.currency.isalpha()
-            or not self.currency.isupper()
-        ):
-            raise ValueError("currency must be a normalized three-letter code")
+class OrderLine(DomainModel):
+    product_id: NonEmptyText
+    product_name: NonEmptyText
+    manufacturer_id: NonEmptyText
+    manufacturer_name: NonEmptyText
+    quantity: PositiveQuantity
+    unit_price: NonNegativeAmount
+    currency: NormalizedCurrency
 
     @classmethod
     def from_product(cls, product: Product, quantity: int = 1) -> OrderLine:
@@ -63,16 +41,13 @@ class OrderLine:
         )
 
     def with_added_quantity(self, quantity: int) -> OrderLine:
-        if not isinstance(quantity, int) or isinstance(quantity, bool):
-            raise TypeError("quantity must be an integer")
-        if quantity <= 0:
-            raise ValueError("quantity must be greater than zero")
+        validated_quantity = _quantity_adapter.validate_python(quantity)
         return OrderLine(
             product_id=self.product_id,
             product_name=self.product_name,
             manufacturer_id=self.manufacturer_id,
             manufacturer_name=self.manufacturer_name,
-            quantity=self.quantity + quantity,
+            quantity=self.quantity + validated_quantity,
             unit_price=self.unit_price,
             currency=self.currency,
         )
