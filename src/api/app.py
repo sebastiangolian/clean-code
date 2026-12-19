@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 
-from api.error_handlers import register_error_handlers
-from api.order_controller import create_order_router
-from api.product_controller import create_product_router
+from api.errors import register_error_handlers
+from api.orders.router import create_order_router
+from api.products.router import create_product_router
 from application import (
     OrderRepository,
     OrderService,

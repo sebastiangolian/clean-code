@@ -4,31 +4,24 @@ from fastapi.testclient import TestClient
 from api import create_app
 
 
-def line_payload(product_id: str, currency: str = "USD") -> dict[str, object]:
-    return {
-        "product_id": product_id,
-        "product_name": product_id.title(),
-        "manufacturer_id": "acme",
-        "manufacturer_name": "Acme Ltd.",
-        "quantity": 1,
-        "unit_price": "2.50",
-        "currency": currency,
-    }
+def line_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
+    return {"product_id": product_id, "quantity": quantity}
 
 
 @pytest.fixture
 def client() -> TestClient:
     client = TestClient(create_app())
-    client.post(
-        "/products",
-        json={
-            "product_id": "widget",
-            "name": "Widget",
-            "manufacturer": {"manufacturer_id": "acme", "name": "Acme Ltd."},
-            "unit_price": "2.50",
-            "currency": "USD",
-        },
-    )
+    for product_id, currency in [("widget", "USD"), ("gadget", "USD"), ("euro", "EUR")]:
+        client.post(
+            "/products",
+            json={
+                "product_id": product_id,
+                "name": product_id.title(),
+                "manufacturer": {"manufacturer_id": "acme", "name": "Acme Ltd."},
+                "unit_price": "2.50",
+                "currency": currency,
+            },
+        )
     client.post("/orders", json={"order_id": "order-1"})
     return client
 
@@ -62,7 +55,7 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
         "/orders",
         json={
             "order_id": "order-2",
-            "lines": [line_payload("gadget"), line_payload("gizmo", "EUR")],
+            "lines": [line_payload("widget"), line_payload("euro")],
         },
     )
 
@@ -91,6 +84,7 @@ def test_add_line_uses_catalog_product(client: TestClient) -> None:
     body = response.json()
     assert body["currency"] == "USD"
     assert body["total"] == "5.00"
+    assert body["lines"][0]["total"] == "5.00"
     assert client.get("/orders/order-1").json() == body
 
 
@@ -155,3 +149,46 @@ def test_editing_submitted_order_returns_409(client: TestClient) -> None:
     response = client.post("/orders/order-1/lines", json={"product_id": "widget"})
 
     assert response.status_code == 409
+
+
+def test_create_order_merges_repeated_lines(client: TestClient) -> None:
+    response = client.post(
+        "/orders",
+        json={
+            "order_id": "order-2",
+            "lines": [line_payload(quantity=2), line_payload()],
+        },
+    )
+
+    assert response.status_code == 201
+    assert [line["quantity"] for line in response.json()["lines"]] == [3]
+    assert response.json()["total"] == "7.50"
+
+
+@pytest.mark.parametrize("quantity", [0, True, "2"])
+def test_create_order_rejects_invalid_line_quantity(
+    client: TestClient, quantity: object
+) -> None:
+    response = client.post(
+        "/orders",
+        json={"order_id": "order-2", "lines": [line_payload(quantity=quantity)]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_order_with_unknown_product_returns_404(client: TestClient) -> None:
+    response = client.post(
+        "/orders", json={"order_id": "order-2", "lines": [line_payload("missing")]}
+    )
+
+    assert response.status_code == 404
+    assert client.get("/orders/order-2").status_code == 404
+
+
+def test_create_order_rejects_client_supplied_price(client: TestClient) -> None:
+    line = line_payload() | {"unit_price": "0.00"}
+
+    response = client.post("/orders", json={"order_id": "order-2", "lines": [line]})
+
+    assert response.status_code == 422

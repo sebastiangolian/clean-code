@@ -7,11 +7,11 @@ from application import (
     NotFoundError,
     OrderService,
     ProductService,
+    RequestedLine,
 )
 from domain import (
     InvalidOrderStateError,
     Manufacturer,
-    Order,
     OrderStatus,
     Product,
 )
@@ -37,13 +37,28 @@ def service(product: Product) -> OrderService:
     products = ProductService(InMemoryProductRepository())
     products.create(product)
     service = OrderService(InMemoryOrderRepository(), products)
-    service.create(Order(order_id="order-1"))
+    service.create("order-1")
     return service
 
 
 def test_create_rejects_duplicate_order_id(service: OrderService) -> None:
     with pytest.raises(AlreadyExistsError, match="order-1"):
-        service.create(Order(order_id="order-1"))
+        service.create("order-1")
+
+
+def test_create_adds_lines_from_catalog(service: OrderService) -> None:
+    order = service.create("order-2", [RequestedLine("widget", 2)])
+
+    assert order.total == Decimal("5.00")
+    assert service.get("order-2").lines == order.lines
+
+
+def test_create_rejects_unknown_product_without_saving(service: OrderService) -> None:
+    with pytest.raises(NotFoundError, match="product 'missing'"):
+        service.create("order-2", [RequestedLine("missing", 1)])
+
+    with pytest.raises(NotFoundError):
+        service.get("order-2")
 
 
 def test_get_rejects_unknown_order(service: OrderService) -> None:

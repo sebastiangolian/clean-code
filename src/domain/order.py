@@ -50,9 +50,9 @@ class Order(Entity, DomainModel):
             )
 
     def add_product(self, product: Product, quantity: int = 1) -> None:
-        self.add_line(OrderLine.from_product(product, quantity))
+        self._add_line(OrderLine.from_product(product, quantity))
 
-    def add_line(self, new_line: OrderLine) -> None:
+    def _add_line(self, new_line: OrderLine) -> None:
         self._ensure_draft()
         if self._lines and new_line.currency != self.currency:
             raise ValueError("all products in an order must use the same currency")

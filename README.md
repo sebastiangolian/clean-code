@@ -26,7 +26,7 @@ infrastructure ──> application (implements its repository protocols)
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | FastAPI routers, request and response models, mapping of errors to HTTP codes. No business rules. |
+| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (request and response models); `errors.py` maps errors to HTTP codes and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, repository `Protocol`s, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories. Orders are stored as copies, so a change is persisted only by `save()`. |
 | `domain` | Entities, value objects, the `Order` aggregate, and business rules. No framework or storage code. |
@@ -62,21 +62,22 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
 Invalid transitions raise `InvalidOrderStateError`.
 
-Domain models are Pydantic models, so the API accepts and returns them directly
-where the shapes match (`Product`, `OrderLine`). Request models in `api/requests.py`
-exist only for shapes the domain does not have. Pydantic validates the shape of
-the data; business rules such as one currency per order stay in `Order`, so they
-hold however the domain is called.
+The API never exposes domain models: each feature has its own request and
+response models, so the HTTP contract and the domain can change independently and
+clients can send only the fields a request declares. Order lines are requested by
+`product_id` and `quantity`; product names, manufacturers, and prices always come
+from the catalog. Pydantic validates the shape of the data; business rules such as
+one currency per order stay in `Order`, so they hold however the domain is called.
 
 ## HTTP API
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |
-| `POST` | `/products` | `Product` | `201` created product |
+| `POST` | `/products` | `CreateProductRequest` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
-| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `lines` of `OrderLine`) | `201` draft order |
+| `POST` | `/orders` | `CreateOrderRequest` (`order_id`, `lines` of `product_id` + `quantity`) | `201` draft order with catalog products |
 | `GET` | `/orders/{order_id}` | — | order |
-| `POST` | `/orders/{order_id}/lines` | `AddOrderLineRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
+| `POST` | `/orders/{order_id}/lines` | `OrderLineRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
 | `DELETE` | `/orders/{order_id}/lines/{product_id}` | — | order without the line |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
