@@ -27,54 +27,52 @@ FastAPI's `TestClient`), Ruff, and mypy are development dependencies.
 ├── docs/
 │   └── domain-design.md
 ├── src/
-│   └── clean_code/
+│   ├── base.py
+│   ├── base_test.py
+│   ├── domain/
+│   │   ├── __init__.py
+│   │   ├── types.py
+│   │   ├── manufacturer.py
+│   │   ├── manufacturer_test.py
+│   │   ├── product.py
+│   │   ├── product_test.py
+│   │   ├── order_line.py
+│   │   ├── order_line_test.py
+│   │   ├── order_status.py
+│   │   ├── order.py
+│   │   └── order_test.py
+│   ├── validation/
+│   │   ├── __init__.py
+│   │   ├── models.py
+│   │   └── models_test.py
+│   ├── application/
+│   │   ├── __init__.py
+│   │   ├── errors.py
+│   │   ├── repositories.py
+│   │   ├── product_service.py
+│   │   ├── product_service_test.py
+│   │   ├── order_service.py
+│   │   └── order_service_test.py
+│   ├── infrastructure/
+│   │   ├── __init__.py
+│   │   ├── in_memory.py
+│   │   └── in_memory_test.py
+│   └── api/
 │       ├── __init__.py
-│       ├── base.py
-│       ├── base_test.py
-│       ├── domain/
-│       │   ├── __init__.py
-│       │   ├── types.py
-│       │   ├── manufacturer.py
-│       │   ├── manufacturer_test.py
-│       │   ├── product.py
-│       │   ├── product_test.py
-│       │   ├── order_line.py
-│       │   ├── order_line_test.py
-│       │   ├── order_status.py
-│       │   ├── order.py
-│       │   └── order_test.py
-│       ├── validation/
-│       │   ├── __init__.py
-│       │   ├── models.py
-│       │   └── models_test.py
-│       ├── application/
-│       │   ├── __init__.py
-│       │   ├── errors.py
-│       │   ├── repositories.py
-│       │   ├── product_service.py
-│       │   ├── product_service_test.py
-│       │   ├── order_service.py
-│       │   └── order_service_test.py
-│       ├── infrastructure/
-│       │   ├── __init__.py
-│       │   ├── in_memory.py
-│       │   └── in_memory_test.py
-│       └── api/
-│           ├── __init__.py
-│           ├── app.py
-│           ├── error_handlers.py
-│           ├── responses.py
-│           ├── product_controller.py
-│           ├── product_controller_test.py
-│           ├── order_controller.py
-│           └── order_controller_test.py
+│       ├── app.py
+│       ├── error_handlers.py
+│       ├── responses.py
+│       ├── product_controller.py
+│       ├── product_controller_test.py
+│       ├── order_controller.py
+│       └── order_controller_test.py
 ├── Makefile
 ├── pyproject.toml
 └── README.md
 ```
 
 Tests use the `*_test.py` naming convention and live next to the source modules
-they exercise. Pytest discovers them under `src/clean_code`. The domain has no
+they exercise. Pytest discovers them under `src`. The domain has no
 infrastructure dependencies such as databases, web frameworks, or message brokers;
 FastAPI is used only in the `api` package.
 
@@ -110,11 +108,11 @@ Dependencies point inwards only: `api` → `application` → `domain`, with
 
 | Package | Layer | Responsibility |
 | --- | --- | --- |
-| `clean_code.api` | Controllers | FastAPI routers: accept validated input contracts, map them to the domain, call application services, return response models, and translate errors to HTTP status codes. |
-| `clean_code.validation` | Input contracts | Pydantic request models with explicit `to_domain()` / `from_domain()` conversions. |
-| `clean_code.application` | Use cases | `ProductService` and `OrderService` orchestrate the domain and persistence; repository `Protocol`s and application errors (`NotFoundError`, `AlreadyExistsError`). |
-| `clean_code.infrastructure` | Adapters | In-memory repositories. The order repository stores copies, so a change is persisted only through `save()`. |
-| `clean_code.domain` | Domain | Entities, value objects, the `Order` aggregate, and business invariants. No framework or persistence dependencies. |
+| `api` | Controllers | FastAPI routers: accept validated input contracts, map them to the domain, call application services, return response models, and translate errors to HTTP status codes. |
+| `validation` | Input contracts | Pydantic request models with explicit `to_domain()` / `from_domain()` conversions. |
+| `application` | Use cases | `ProductService` and `OrderService` orchestrate the domain and persistence; repository `Protocol`s and application errors (`NotFoundError`, `AlreadyExistsError`). |
+| `infrastructure` | Adapters | In-memory repositories. The order repository stores copies, so a change is persisted only through `save()`. |
+| `domain` | Domain | Entities, value objects, the `Order` aggregate, and business invariants. No framework or persistence dependencies. |
 
 Controllers stay thin: they contain no business rules. `create_app()` wires the
 services and repositories explicitly and accepts other repository implementations,
@@ -153,7 +151,7 @@ JSON numbers are rejected for prices. Errors are returned as `{"detail": "..."}`
 
 ## Domain architecture
 
-The public API is available from `clean_code.domain`:
+The public API is available from `domain`:
 
 | Type | Responsibility |
 | --- | --- |
@@ -196,7 +194,7 @@ cancelled orders are terminal states. Invalid lifecycle operations raise
 ## Pydantic model architecture
 
 Pydantic v2 is used consistently for domain models and external input contracts.
-The shared `clean_code.base.DomainModel` configures `frozen=True`,
+The shared `base.DomainModel` configures `frozen=True`,
 `extra="forbid"`, `str_strip_whitespace=True`, and `validate_assignment=True`.
 This gives immutable domain entities and value objects one validation policy:
 unknown fields are rejected, surrounding whitespace is removed from strings, and
@@ -216,7 +214,7 @@ whose fields are intentionally mutable. It is used by the input contracts; it do
 not make the domain entities mutable. The aggregate's mutable state is separately
 encapsulated in `Order` private attributes.
 
-Shared annotated field types in `clean_code.domain.types` express non-empty strict
+Shared annotated field types in `domain.types` express non-empty strict
 text, positive strict integer quantities, finite non-negative `Decimal` amounts,
 and currency formats. Field declarations and Pydantic constraints handle structural
 validation; model-specific validators handle normalization such as converting a
@@ -231,7 +229,7 @@ accepted. Pydantic also supports validation from mappings and serialization:
 ```python
 from decimal import Decimal
 
-from clean_code.domain import Manufacturer, Product
+from domain import Manufacturer, Product
 
 manufacturer = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 product = Product(
@@ -257,7 +255,7 @@ raises `ValidationError` at model construction or mapping validation.
 
 ## Input validation and mapping boundary
 
-The `clean_code.validation` package defines contracts for external request shapes:
+The `validation` package defines contracts for external request shapes:
 
 - `ProductInput` validates product data and embeds the domain `Manufacturer`
   directly, avoiding a duplicate manufacturer model.
@@ -288,7 +286,7 @@ remain the responsibility of domain objects.
 ```python
 from decimal import Decimal
 
-from clean_code.validation import ProductInput
+from validation import ProductInput
 
 request = ProductInput.model_validate(
     {
@@ -333,7 +331,7 @@ creates a new draft and does not restore its status.
 ```python
 from decimal import Decimal
 
-from clean_code.domain import Manufacturer, Order, Product
+from domain import Manufacturer, Order, Product
 
 manufacturer = Manufacturer(manufacturer_id="acme", name="Acme Ltd.")
 product = Product(
@@ -365,9 +363,9 @@ Run tests and quality checks from the repository root:
 
 ```bash
 python -m pytest
-ruff check src/clean_code
-ruff format --check src/clean_code
-mypy src/clean_code
+ruff check src
+ruff format --check src
+mypy src
 ```
 
 The same checks are available through `make`:
@@ -381,7 +379,7 @@ make run        # start the API on http://127.0.0.1:8000
 make format     # apply Ruff fixes and formatting
 ```
 
-Pytest discovers colocated `*_test.py` modules below `src/clean_code`.
+Pytest discovers colocated `*_test.py` modules below `src`.
 Ruff linting, formatting validation, and strict mypy checking cover that same
 source-and-test tree. The formatter check is non-mutating.
 
@@ -391,10 +389,10 @@ GitHub Actions runs on pushes to `main` and `feat/**`, pull requests targeting
 `main`, and manual dispatch. The workflow uses Python 3.15 and performs:
 
 1. Installation of the project and `.[dev]` dependencies.
-2. Pytest over `src/clean_code`.
-3. Ruff lint checks over `src/clean_code`.
+2. Pytest over `src`.
+3. Ruff lint checks over `src`.
 4. Ruff formatting validation with `ruff format --check`.
-5. Strict static type checking with mypy over `src/clean_code`.
+5. Strict static type checking with mypy over `src`.
 
 ## Development principles
 

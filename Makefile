@@ -2,7 +2,7 @@ PYTHON ?= python3.15
 VENV   ?= .venv
 PORT   ?= 8000
 PY     := $(VENV)/bin/python
-SRC    := src/clean_code
+SRC    := src
 
 .PHONY: help setup run test lint format typecheck check clean
 
@@ -17,7 +17,7 @@ $(PY): pyproject.toml
 	@touch $(PY)
 
 run: setup ## Start the API with auto-reload (PORT, default 8000)
-	$(VENV)/bin/uvicorn clean_code.api:create_app --factory --reload --port $(PORT)
+	$(VENV)/bin/uvicorn api:create_app --factory --reload --port $(PORT)
 
 test: setup ## Run the colocated unit tests
 	$(PY) -m pytest -q $(SRC)

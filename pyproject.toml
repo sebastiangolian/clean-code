@@ -28,12 +28,13 @@ dev = [
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+py-modules = ["base"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["src/clean_code"]
+testpaths = ["src"]
 python_files = ["*_test.py"]
 addopts = "-ra"
 
@@ -47,4 +48,4 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["src/clean_code"]
+files = ["src"]

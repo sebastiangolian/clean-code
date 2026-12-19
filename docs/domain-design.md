@@ -2,12 +2,12 @@
 
 ## Scope and dependency direction
 
-The `clean_code.domain` package models manufacturers, products, order lines, and
+The `domain` package models manufacturers, products, order lines, and
 orders using Pydantic v2. Pydantic validates field types and structural constraints
 in both domain and input models. Domain methods remain responsible for business
 invariants and state transitions.
 
-The `clean_code.validation` package defines application-facing request contracts
+The `validation` package defines application-facing request contracts
 with explicit conversions to and from the domain. It is not a second implementation of domain validation:
 shared annotated field types are reused where their semantics match, and mapping
 remains only where input and domain responsibilities differ.
@@ -20,15 +20,15 @@ api ────────────> application ──> domain
 infrastructure ──> application (implements its repository protocols)
 ```
 
-`clean_code.application` declares repository `Protocol`s and implements use cases
+`application` declares repository `Protocol`s and implements use cases
 by loading aggregates, calling domain methods, and saving the result.
-`clean_code.infrastructure` provides in-memory implementations of those protocols.
-`clean_code.api` exposes the use cases over HTTP; it maps application and domain
+`infrastructure` provides in-memory implementations of those protocols.
+`api` exposes the use cases over HTTP; it maps application and domain
 errors to status codes and contains no business rules.
 
 ## Shared Pydantic model configuration
 
-`clean_code.base.DomainModel` is the common base for immutable domain entities and
+`base.DomainModel` is the common base for immutable domain entities and
 value objects. Its configuration is:
 
 - `frozen=True`: fields cannot be reassigned after construction;
@@ -52,7 +52,7 @@ identifier are equal even when their other fields or internal state differ.
 wins over Pydantic's field-by-field comparison; the reverse order raises
 `TypeError` at class definition.
 
-Shared aliases in `clean_code.domain.types` define reusable constraints:
+Shared aliases in `domain.types` define reusable constraints:
 non-empty strict strings, normalized non-empty identifiers, positive strict
 integers, finite non-negative `Decimal` amounts, and canonical currency snapshots.
 The field aliases centralize type-level constraints, while model-specific validators
@@ -120,7 +120,7 @@ DRAFT ── submit ──> SUBMITTED ── approve ──> APPROVED
 
 ## Input validation boundary
 
-External request data is structurally validated in `clean_code.validation.models`.
+External request data is structurally validated in `validation.models`.
 The contracts inherit from `MutableDomainModel` and use Pydantic v2 field
 constraints. The package defines:
 
@@ -130,7 +130,7 @@ constraints. The package defines:
 | `OrderLineInput` | Product/manufacturer snapshot, positive quantity, unit price, and currency. |
 | `OrderInput` | Order identifier and optional initial lines; defaults to an empty list. |
 
-Shared field types in `clean_code.domain.types` describe non-empty text, currency
+Shared field types in `domain.types` describe non-empty text, currency
 codes, non-negative monetary amounts, and positive strict integer quantities. The
 common domain model configuration strips surrounding whitespace, validates
 assignments, and rejects unknown fields.
@@ -171,7 +171,7 @@ independently.
 
 ## Explicit conversions between boundary and domain
 
-Conversions are methods of the input contracts in `clean_code.validation.models`.
+Conversions are methods of the input contracts in `validation.models`.
 `to_domain()` creates a domain object through its constructor, and the
 `from_domain()` class methods create validated input representations from domain
 objects. The methods live on the input contracts rather than on the domain models
@@ -191,7 +191,7 @@ but not its status. Mapping that input back creates a new draft.
 ```python
 from decimal import Decimal
 
-from clean_code.validation import ProductInput
+from validation import ProductInput
 
 payload = {
     "product_id": "widget-001",
@@ -217,7 +217,7 @@ existing aggregate state or business invariants.
 - **SRP:** manufacturer and product own their identity and validated data; order lines
   own immutable commercial snapshots; `Order` owns the collection and lifecycle.
 - **Entity identity:** `Manufacturer`, `Product`, and `Order` use the
-  `clean_code.base.Entity` mixin, which defines equality and hashing once. Each entity
+  `base.Entity` mixin, which defines equality and hashing once. Each entity
   implements only `_identity()`, returning its stable identifier, so descriptive and
   commercial fields do not redefine identity. Entities of different types are never
   equal, even with the same identifier. `Order` is mutable, but its identifier is a
@@ -238,8 +238,7 @@ existing aggregate state or business invariants.
 ## Implemented package layout
 
 ```text
-src/clean_code/
-├── __init__.py
+src/
 ├── base.py
 ├── base_test.py
 ├── domain/
@@ -282,14 +281,14 @@ src/clean_code/
 ```
 
 Tests follow the `*_test.py` convention and are colocated with the modules they
-exercise. Pytest is configured to discover tests under `src/clean_code`; Ruff and
+exercise. Pytest is configured to discover tests under `src`; Ruff and
 strict mypy checks target the same tree. Run the checks from the repository root:
 
 ```bash
-python -m pytest src/clean_code
-ruff check src/clean_code
-ruff format --check src/clean_code
-mypy src/clean_code
+python -m pytest src
+ruff check src
+ruff format --check src
+mypy src
 ```
 
 GitHub Actions runs these checks on Python 3.15. This document describes the
