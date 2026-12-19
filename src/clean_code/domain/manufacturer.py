@@ -13,7 +13,7 @@ class Manufacturer(DomainModel):
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Manufacturer):
-            return NotImplemented
+            return False
         return self.manufacturer_id == other.manufacturer_id
 
     def __hash__(self) -> int:
