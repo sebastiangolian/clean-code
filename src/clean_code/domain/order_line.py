@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import Field, StrictInt, StrictStr, TypeAdapter
+from pydantic import BeforeValidator, Field, StrictInt, StrictStr, TypeAdapter
 
 from clean_code.base import DomainModel
 from clean_code.domain.product import Product, require_decimal
@@ -10,6 +10,7 @@ NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
 PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
 NonNegativeAmount = Annotated[
     Decimal,
+    BeforeValidator(require_decimal),
     Field(ge=Decimal("0"), allow_inf_nan=False),
 ]
 NormalizedCurrency = Annotated[StrictStr, Field(pattern=r"^[A-Z]{3}$")]
