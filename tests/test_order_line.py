@@ -60,9 +60,7 @@ def test_added_quantity_returns_new_line_without_mutating_original(
 
 
 @pytest.mark.parametrize("quantity", [0, -2])
-def test_adding_invalid_quantity_is_rejected(
-    product: Product, quantity: int
-) -> None:
+def test_adding_invalid_quantity_is_rejected(product: Product, quantity: int) -> None:
     line = OrderLine.from_product(product)
 
     with pytest.raises(ValueError, match="quantity"):
