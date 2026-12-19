@@ -20,7 +20,6 @@ from clean_code.validation.models import (
     ProductInput,
 )
 
-
 __all__ = [
     "CurrencyCode",
     "InputModel",
