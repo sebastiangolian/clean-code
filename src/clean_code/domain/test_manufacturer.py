@@ -5,6 +5,7 @@ import pytest
 
 from clean_code.domain import Manufacturer
 
+
 @pytest.mark.parametrize(
     ("manufacturer_id", "name"),
     [("acme", "Acme Ltd."), ("  acme-2  ", "  Example Corp  ")],
