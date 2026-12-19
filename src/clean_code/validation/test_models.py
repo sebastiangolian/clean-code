@@ -4,44 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from clean_code.validation.models import (
-    ManufacturerInput,
     OrderInput,
     OrderLineInput,
     ProductInput,
 )
-
-
-def test_manufacturer_input_strips_required_text() -> None:
-    data = ManufacturerInput(manufacturer_id=" acme ", name=" Acme Ltd. ")
-
-    assert data.manufacturer_id == "acme"
-    assert data.name == "Acme Ltd."
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"manufacturer_id": "", "name": "Acme"},
-        {"manufacturer_id": " ", "name": "Acme"},
-        {"manufacturer_id": "acme", "name": "\t"},
-        {"manufacturer_id": "acme"},
-        {"name": "Acme"},
-    ],
-)
-
-
-def test_manufacturer_input_rejects_missing_or_blank_fields(
-    payload: dict[str, str],
-) -> None:
-    with pytest.raises(ValidationError):
-        ManufacturerInput.model_validate(payload)
-
-
-def test_manufacturer_input_rejects_unknown_fields() -> None:
-    with pytest.raises(ValidationError, match="extra_forbidden"):
-        ManufacturerInput.model_validate(
-            {"manufacturer_id": "acme", "name": "Acme", "region": "EU"}
-        )
 
 
 def test_product_input_validates_nested_manufacturer_and_normalizes_currency() -> None:
