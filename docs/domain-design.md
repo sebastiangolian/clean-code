@@ -185,8 +185,6 @@ existing aggregate state or business invariants.
 ```text
 src/clean_code/
 ├── __init__.py
-├── greetings.py
-├── test_greetings.py
 ├── domain/
 │   ├── __init__.py
 │   ├── manufacturer.py
