@@ -123,7 +123,7 @@ def test_order_line_rejects_invalid_field_values(
         OrderLine.model_validate(values)
 
 
-def test_order_line_strips_required_text_fields(product: Product) -> None:
+def test_order_line_strips_required_text_fields() -> None:
     line = OrderLine(
         product_id=" widget ",
         product_name=" Widget ",
