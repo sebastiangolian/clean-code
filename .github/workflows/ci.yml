@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   quality-and-tests:
-    name: Python 3.15 · tests and types
+    name: Python 3.15 · unit and e2e tests, lint, types
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -31,7 +31,10 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Run colocated unit tests
-        run: python -m pytest src
+        run: python -m pytest --ignore=src/e2e src
+
+      - name: Run end-to-end tests
+        run: python -m pytest -v src/e2e
 
       - name: Lint with Ruff
         run: ruff check src

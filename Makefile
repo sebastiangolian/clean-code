@@ -20,7 +20,7 @@ run: setup ## Start the API with auto-reload (PORT, default 8000)
 	$(VENV)/bin/uvicorn api:create_app --factory --reload --port $(PORT)
 
 test: setup ## Run the colocated unit tests
-	$(PY) -m pytest -q $(SRC)
+	$(PY) -m pytest -q --ignore=$(SRC)/e2e $(SRC)
 
 e2e: setup ## Run the end-to-end order scenario through the HTTP API
 	$(PY) -m pytest -v $(SRC)/e2e
@@ -36,7 +36,7 @@ format: setup ## Fix style
 typecheck: setup ## Check types with strict mypy
 	$(VENV)/bin/mypy $(SRC)
 
-check: test lint typecheck ## Run everything the CI runs
+check: test e2e lint typecheck ## Run everything the CI runs
 
 clean: ## Remove the venv and caches
 	rm -rf $(VENV) .pytest_cache .ruff_cache .mypy_cache build dist src/*.egg-info

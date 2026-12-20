@@ -9,7 +9,7 @@ exposed through a thin FastAPI layer that validates input with Pydantic v2.
 ```bash
 make setup   # create .venv and install the project with dev tools
 make run     # start the API on http://127.0.0.1:8000 (docs at /docs)
-make check   # pytest, Ruff, and strict mypy, as in CI
+make check   # unit and e2e tests, Ruff, and strict mypy, as in CI
 make         # list all targets
 ```
 
