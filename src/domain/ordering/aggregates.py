@@ -30,7 +30,7 @@ class Order(AggregateRoot):
         self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
-        self._price: PriceBreakdown | None = None
+        self._agreed_price: PriceBreakdown | None = None
 
     @classmethod
     def restore(
@@ -38,14 +38,14 @@ class Order(AggregateRoot):
         order_id: str,
         status: OrderStatus,
         items: Iterable[OrderItem],
-        price: PriceBreakdown | None = None,
+        agreed_price: PriceBreakdown | None = None,
     ) -> Order:
         order = cls(order_id)
         for item in items:
             order._append_restored_item(item)
         order._status = status
-        order._price = price
-        order._ensure_price_matches_status()
+        order._agreed_price = agreed_price
+        order._ensure_agreed_price_matches_status()
         return order
 
     @property
@@ -72,8 +72,8 @@ class Order(AggregateRoot):
         return sum((item.total for item in others), start=first.total)
 
     @property
-    def price(self) -> PriceBreakdown | None:
-        return self._price
+    def agreed_price(self) -> PriceBreakdown | None:
+        return self._agreed_price
 
     def add_item(self, product: ProductSnapshot, quantity: int = 1) -> None:
         self._ensure_editable()
@@ -92,10 +92,10 @@ class Order(AggregateRoot):
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
         if not self._items:
             raise InvalidOrderStateError("an empty order cannot be submitted")
-        price = pricing.price(self)
-        self._price = price
+        agreed_price = pricing.price(self)
+        self._agreed_price = agreed_price
         self._status = OrderStatus.SUBMITTED
-        self._record_event(OrderSubmitted(order_id=self._id, total=price.total))
+        self._record_event(OrderSubmitted(order_id=self._id, total=agreed_price.total))
 
     def approve(self) -> None:
         self._ensure_transition_allowed(OrderStatus.APPROVED)
@@ -122,13 +122,16 @@ class Order(AggregateRoot):
                 f"order cannot change status from '{self._status}' to '{target}'"
             )
 
-    def _ensure_price_matches_status(self) -> None:
-        if self._price is None:
+    def _ensure_agreed_price_matches_status(self) -> None:
+        if self._agreed_price is None:
             if self._status in _PRICED_STATUSES:
                 raise BusinessRuleError(
                     f"a {self._status} order must have an agreed price"
                 )
-        elif self._status is OrderStatus.DRAFT or self._price.subtotal != self.subtotal:
+        elif (
+            self._status is OrderStatus.DRAFT
+            or self._agreed_price.subtotal != self.subtotal
+        ):
             raise BusinessRuleError("the agreed price does not match the order")
 
     def _append_restored_item(self, item: OrderItem) -> None:

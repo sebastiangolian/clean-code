@@ -23,17 +23,17 @@ class StrictModel(BaseModel):
     )
 
 
-def reject_float_or_bool(value: object) -> object:
+def _reject_float_or_bool(value: object) -> object:
     if isinstance(value, (float, bool)):
         raise ValueError("amount must be a decimal, not a float or bool")
     return value
 
 
-def to_cents(value: Decimal) -> Decimal:
+def _to_cents(value: Decimal) -> Decimal:
     return value.quantize(_CENT)
 
 
-def normalize_currency(value: object) -> object:
+def _normalize_currency(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
 
@@ -41,12 +41,12 @@ NonEmptyText = Annotated[StrictStr, Field(min_length=1)]
 PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
 NonNegativeAmount = Annotated[
     Decimal,
-    BeforeValidator(reject_float_or_bool),
+    BeforeValidator(_reject_float_or_bool),
     Field(ge=Decimal("0"), allow_inf_nan=False, decimal_places=2),
 ]
-MoneyAmount = Annotated[Decimal, AfterValidator(to_cents)]
+MoneyAmount = Annotated[Decimal, AfterValidator(_to_cents)]
 CurrencyCode = Annotated[
     StrictStr,
-    BeforeValidator(normalize_currency),
+    BeforeValidator(_normalize_currency),
     Field(pattern=r"^[A-Z]{3}$"),
 ]

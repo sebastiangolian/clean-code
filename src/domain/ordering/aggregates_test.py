@@ -100,7 +100,7 @@ def test_order_rejects_non_positive_quantity(
         draft.add_item(make_snapshot(), quantity)
 
 
-def test_remove_item(draft: Order) -> None:
+def test_remove_item_drops_it_from_order(draft: Order) -> None:
     draft.remove_item("widget")
 
     assert draft.items == ()
@@ -176,11 +176,11 @@ def test_order_identity_is_based_on_order_id(draft: Order) -> None:
 def test_restore_rebuilds_saved_state(draft: Order) -> None:
     draft.submit(NO_DISCOUNTS)
 
-    order = Order.restore("order-1", draft.status, draft.items, draft.price)
+    order = Order.restore("order-1", draft.status, draft.items, draft.agreed_price)
 
     assert order.status is OrderStatus.SUBMITTED
     assert order.items == draft.items
-    assert order.price == draft.price
+    assert order.agreed_price == draft.agreed_price
 
 
 def test_restore_rejects_product_listed_twice(draft: Order) -> None:
@@ -189,7 +189,7 @@ def test_restore_rejects_product_listed_twice(draft: Order) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "with_items", "with_price", "message"),
+    ("status", "with_items", "with_agreed_price", "message"),
     [
         (OrderStatus.SUBMITTED, True, False, "must have an agreed price"),
         (OrderStatus.APPROVED, False, False, "must have an agreed price"),
@@ -198,20 +198,24 @@ def test_restore_rejects_product_listed_twice(draft: Order) -> None:
     ],
 )
 def test_restore_rejects_price_inconsistent_with_status(
-    draft: Order, status: OrderStatus, with_items: bool, with_price: bool, message: str
+    draft: Order,
+    status: OrderStatus,
+    with_items: bool,
+    with_agreed_price: bool,
+    message: str,
 ) -> None:
     items = draft.items if with_items else ()
-    price = NO_DISCOUNTS.price(draft) if with_price else None
+    agreed_price = NO_DISCOUNTS.price(draft) if with_agreed_price else None
 
     with pytest.raises(BusinessRuleError, match=message):
-        Order.restore("order-1", status, items, price)
+        Order.restore("order-1", status, items, agreed_price)
 
 
 def test_cancelled_empty_draft_can_be_restored() -> None:
     order = Order.restore("order-1", OrderStatus.CANCELLED, ())
 
     assert order.status is OrderStatus.CANCELLED
-    assert order.price is None
+    assert order.agreed_price is None
 
 
 def test_restore_enforces_order_rules(
@@ -261,7 +265,7 @@ def test_submitted_order_keeps_agreed_price_and_event_carries_its_total(
 
     draft.submit(pricing)
 
-    assert draft.price == PriceBreakdown(
+    assert draft.agreed_price == PriceBreakdown(
         subtotal=Money(amount=Decimal("2.50"), currency="USD"),
         discount=Money(amount=Decimal("0.50"), currency="USD"),
     )

@@ -17,7 +17,7 @@ from application import (
     StockReservationSaga,
 )
 from domain.catalog import ProductRepository
-from domain.inventory import StockRepository
+from domain.inventory import StockItemRepository
 from domain.ordering import (
     DEFAULT_DISCOUNTS,
     DiscountRule,
@@ -29,7 +29,7 @@ from infrastructure import (
     InMemoryEventBus,
     InMemoryOrderRepository,
     InMemoryProductRepository,
-    InMemoryStockRepository,
+    InMemoryStockItemRepository,
 )
 
 logger = logging.getLogger(__name__)
@@ -38,11 +38,11 @@ logger = logging.getLogger(__name__)
 def create_app(
     products: ProductRepository | None = None,
     orders: OrderRepository | None = None,
-    stock: StockRepository | None = None,
+    stock_items: StockItemRepository | None = None,
     discounts: Iterable[DiscountRule] = DEFAULT_DISCOUNTS,
 ) -> FastAPI:
     events = InMemoryEventBus()
-    services = _create_services(products, orders, stock, events, discounts)
+    services = _create_services(products, orders, stock_items, events, discounts)
     _subscribe_event_handlers(events, services)
     return _create_http_app(services)
 
@@ -57,7 +57,7 @@ class _Services:
 def _create_services(
     products: ProductRepository | None,
     orders: OrderRepository | None,
-    stock: StockRepository | None,
+    stock_items: StockItemRepository | None,
     events: EventPublisher,
     discounts: Iterable[DiscountRule],
 ) -> _Services:
@@ -65,12 +65,12 @@ def _create_services(
         products = InMemoryProductRepository()
     if orders is None:
         orders = InMemoryOrderRepository()
-    if stock is None:
-        stock = InMemoryStockRepository()
+    if stock_items is None:
+        stock_items = InMemoryStockItemRepository()
     return _Services(
         products=ProductService(products),
         orders=OrderService(orders, products, events, PricingService(discounts)),
-        inventory=InventoryService(stock),
+        inventory=InventoryService(stock_items),
     )
 
 

@@ -6,7 +6,7 @@ from domain.ordering import Order, OrderStatus, PricingService, ProductSnapshot
 from infrastructure import (
     InMemoryOrderRepository,
     InMemoryProductRepository,
-    InMemoryStockRepository,
+    InMemoryStockItemRepository,
 )
 
 
@@ -47,7 +47,7 @@ def test_order_repository_returns_saved_state(
     assert stored is not None
     assert stored.status is OrderStatus.SUBMITTED
     assert stored.items == order.items
-    assert stored.price == order.price
+    assert stored.agreed_price == order.agreed_price
     assert repository.get("missing") is None
 
 
@@ -65,7 +65,7 @@ def test_order_repository_ignores_changes_that_were_not_saved() -> None:
 
 
 def test_stock_repository_returns_saved_state_and_ignores_unsaved_changes() -> None:
-    repository = InMemoryStockRepository()
+    repository = InMemoryStockItemRepository()
     stock_item = StockItem("widget")
     stock_item.restock(10)
     stock_item.reserve("order-1", 4)

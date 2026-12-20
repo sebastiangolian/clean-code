@@ -70,7 +70,7 @@ leak into orders and the contexts can later become separate services.
   choose it. It is a plain class: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `subtotal` (before discounts) is `Money`, or `None` while the order is empty.
-  On submit it keeps the agreed `price`, so later changes to the discount rules
+  On submit it keeps the `agreed_price`, so later changes to the discount rules
   do not change submitted or approved orders.
 
 Rules enforced by the domain:

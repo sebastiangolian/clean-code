@@ -8,11 +8,11 @@ PayloadFactory = Callable[..., dict[str, object]]
 
 
 def test_order_goes_from_draft_with_discount_to_approval(
-    api: TestClient, product_payload: PayloadFactory
+    api: TestClient, make_product_payload: PayloadFactory
 ) -> None:
     # Add products to the catalog
-    api.post("/products", json=product_payload("widget", price="40"))
-    api.post("/products", json=product_payload("gadget", price="25"))
+    api.post("/products", json=make_product_payload("widget", price="40"))
+    api.post("/products", json=make_product_payload("gadget", price="25"))
 
     # Put products in stock
     api.post("/inventory/widget/restock", json={"quantity": 5})
@@ -94,11 +94,11 @@ def test_order_goes_from_draft_with_discount_to_approval(
 
 
 def test_order_without_enough_stock_is_cancelled_without_reservations(
-    api: TestClient, product_payload: PayloadFactory
+    api: TestClient, make_product_payload: PayloadFactory
 ) -> None:
     # Add products to the catalog and put only one widget in stock
-    api.post("/products", json=product_payload("widget", price="40"))
-    api.post("/products", json=product_payload("gadget", price="25"))
+    api.post("/products", json=make_product_payload("widget", price="40"))
+    api.post("/products", json=make_product_payload("gadget", price="25"))
     api.post("/inventory/widget/restock", json={"quantity": 1})
     api.post("/inventory/gadget/restock", json={"quantity": 5})
 

@@ -6,14 +6,14 @@ class RestockRequest(StrictModel):
     quantity: PositiveQuantity
 
 
-class StockResponse(StrictModel):
+class StockItemResponse(StrictModel):
     product_id: str
     on_hand: int
     reserved: int
     available: int
 
     @classmethod
-    def from_domain(cls, stock_item: StockItem) -> StockResponse:
+    def from_domain(cls, stock_item: StockItem) -> StockItemResponse:
         return cls(
             product_id=stock_item.product_id,
             on_hand=stock_item.on_hand,

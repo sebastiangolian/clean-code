@@ -69,5 +69,5 @@ def test_money_percentage_rounds_to_cents(
     assert usd(amount).percentage(Decimal(percent)) == usd(expected)
 
 
-def test_money_zero(usd: MoneyFactory) -> None:
+def test_money_zero_has_amount_zero(usd: MoneyFactory) -> None:
     assert Money.zero("USD") == usd("0")

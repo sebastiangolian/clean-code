@@ -2,7 +2,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from domain.catalog import Product, ProductRepository
-from domain.inventory import StockItem, StockRepository
+from domain.inventory import StockItem, StockItemRepository
 from domain.ordering import (
     Order,
     OrderItem,
@@ -29,7 +29,7 @@ class InMemoryProductRepository(ProductRepository):
 class _OrderRecord(NamedTuple):
     status: OrderStatus
     items: tuple[OrderItem, ...]
-    price: PriceBreakdown | None
+    agreed_price: PriceBreakdown | None
 
 
 class InMemoryOrderRepository(OrderRepository):
@@ -40,31 +40,33 @@ class InMemoryOrderRepository(OrderRepository):
         record = self._orders.get(order_id)
         if record is None:
             return None
-        return Order.restore(order_id, record.status, record.items, record.price)
+        return Order.restore(order_id, record.status, record.items, record.agreed_price)
 
     def next_id(self) -> str:
         return str(uuid4())
 
     def save(self, order: Order) -> None:
-        self._orders[order.id] = _OrderRecord(order.status, order.items, order.price)
+        self._orders[order.id] = _OrderRecord(
+            order.status, order.items, order.agreed_price
+        )
 
 
-class _StockRecord(NamedTuple):
+class _StockItemRecord(NamedTuple):
     on_hand: int
     reservations: dict[str, int]
 
 
-class InMemoryStockRepository(StockRepository):
+class InMemoryStockItemRepository(StockItemRepository):
     def __init__(self) -> None:
-        self._stock: dict[str, _StockRecord] = {}
+        self._stock_items: dict[str, _StockItemRecord] = {}
 
     def get(self, product_id: str) -> StockItem | None:
-        record = self._stock.get(product_id)
+        record = self._stock_items.get(product_id)
         if record is None:
             return None
         return StockItem.restore(product_id, record.on_hand, record.reservations)
 
     def save(self, stock_item: StockItem) -> None:
-        self._stock[stock_item.product_id] = _StockRecord(
+        self._stock_items[stock_item.product_id] = _StockItemRecord(
             stock_item.on_hand, dict(stock_item.reservations)
         )

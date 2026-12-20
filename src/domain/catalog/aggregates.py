@@ -10,7 +10,7 @@ class Product(AggregateRoot):
     id: str
     name: str
     manufacturer: Manufacturer
-    price: Money
+    unit_price: Money
 
     def __post_init__(self) -> None:
         require_text(self.id, "product id")

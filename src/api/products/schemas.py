@@ -29,7 +29,7 @@ class CreateProductRequest(StrictModel):
                 id=self.manufacturer.manufacturer_id,
                 name=self.manufacturer.name,
             ),
-            price=Money(amount=self.unit_price, currency=self.currency),
+            unit_price=Money(amount=self.unit_price, currency=self.currency),
         )
 
 
@@ -49,6 +49,6 @@ class ProductResponse(StrictModel):
                 manufacturer_id=product.manufacturer.id,
                 name=product.manufacturer.name,
             ),
-            unit_price=product.price.amount,
-            currency=product.price.currency,
+            unit_price=product.unit_price.amount,
+            currency=product.unit_price.currency,
         )

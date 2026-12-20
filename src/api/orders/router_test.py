@@ -14,10 +14,12 @@ def item_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, 
 
 @pytest.fixture
 def client(
-    client: TestClient, product_payload: Callable[..., dict[str, object]]
+    client: TestClient, make_product_payload: Callable[..., dict[str, object]]
 ) -> TestClient:
     for product_id, currency in [("widget", "USD"), ("gadget", "USD"), ("euro", "EUR")]:
-        client.post("/products", json=product_payload(product_id, currency=currency))
+        client.post(
+            "/products", json=make_product_payload(product_id, currency=currency)
+        )
         client.post(f"/inventory/{product_id}/restock", json={"quantity": 10})
     client.post("/orders", json={})
     return client
@@ -134,7 +136,7 @@ def test_remove_missing_item_returns_404(client: TestClient) -> None:
     assert client.delete("/orders/order-1/items/widget").status_code == 404
 
 
-def test_order_lifecycle(client: TestClient) -> None:
+def test_order_can_be_submitted_and_approved(client: TestClient) -> None:
     client.post("/orders/order-1/items", json={"product_id": "widget"})
 
     assert client.post("/orders/order-1/submit").json()["status"] == "submitted"
@@ -173,7 +175,7 @@ def test_cancelling_submitted_order_releases_stock(client: TestClient) -> None:
     assert client.get("/inventory/widget").json()["available"] == 10
 
 
-def test_cancel_order(client: TestClient) -> None:
+def test_cancel_draft_order(client: TestClient) -> None:
     assert client.post("/orders/order-1/cancel").json()["status"] == "cancelled"
 
 
@@ -251,9 +253,9 @@ def test_order_events_are_logged(
 
 
 def test_order_from_100_usd_gets_default_discount(
-    client: TestClient, product_payload: Callable[..., dict[str, object]]
+    client: TestClient, make_product_payload: Callable[..., dict[str, object]]
 ) -> None:
-    client.post("/products", json=product_payload("premium", price="50.00"))
+    client.post("/products", json=make_product_payload("premium", price="50.00"))
 
     response = client.post(
         "/orders", json={"items": [item_payload("premium", quantity=2)]}

@@ -2,12 +2,12 @@ import pytest
 
 from application import InventoryService, NotFoundError
 from domain.inventory import InsufficientStockError, StockRequest
-from infrastructure import InMemoryStockRepository
+from infrastructure import InMemoryStockItemRepository
 
 
 @pytest.fixture
 def service() -> InventoryService:
-    service = InventoryService(InMemoryStockRepository())
+    service = InventoryService(InMemoryStockItemRepository())
     service.restock("widget", 5)
     service.restock("gadget", 1)
     return service
@@ -38,7 +38,7 @@ def test_reserve_reserves_every_requested_product(service: InventoryService) -> 
 
 
 @pytest.mark.parametrize("short_product_id", ["gadget", "missing"])
-def test_reserve_reserves_nothing_when_one_product_is_short(
+def test_reserve_reserves_nothing_when_one_product_has_not_enough_stock(
     service: InventoryService, short_product_id: str
 ) -> None:
     with pytest.raises(InsufficientStockError):

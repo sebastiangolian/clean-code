@@ -20,13 +20,13 @@ from infrastructure import (
     InMemoryEventBus,
     InMemoryOrderRepository,
     InMemoryProductRepository,
-    InMemoryStockRepository,
+    InMemoryStockItemRepository,
 )
 
 
 @pytest.fixture
 def inventory() -> InventoryService:
-    inventory = InventoryService(InMemoryStockRepository())
+    inventory = InventoryService(InMemoryStockItemRepository())
     inventory.restock("widget", 5)
     return inventory
 
@@ -71,7 +71,7 @@ def test_submitted_order_reserves_stock(
         [RequestedItem("widget", 1), RequestedItem("gadget", 1)],
     ],
 )
-def test_order_is_cancelled_when_stock_is_short(
+def test_order_without_enough_stock_is_cancelled(
     orders: OrderService,
     inventory: InventoryService,
     published: list[DomainEvent],
@@ -86,7 +86,7 @@ def test_order_is_cancelled_when_stock_is_short(
     assert [type(event) for event in published] == [OrderSubmitted, OrderCancelled]
 
 
-def test_cancelling_submitted_order_releases_its_stock(
+def test_cancelling_submitted_order_releases_stock(
     orders: OrderService, inventory: InventoryService
 ) -> None:
     order = orders.create([RequestedItem("widget", 2)])

@@ -22,7 +22,7 @@ def make_product() -> Callable[..., Product]:
             id=product_id,
             name=name or product_id.title(),
             manufacturer=Manufacturer(id="acme", name="Acme Ltd."),
-            price=Money(amount=Decimal(price), currency=currency),
+            unit_price=Money(amount=Decimal(price), currency=currency),
         )
 
     return make
@@ -67,7 +67,7 @@ def make_order() -> Callable[..., Order]:
 
 
 @pytest.fixture
-def product_payload() -> Callable[..., dict[str, object]]:
+def make_product_payload() -> Callable[..., dict[str, object]]:
     def make(
         product_id: str = "widget", *, price: str = "2.50", currency: str = "USD"
     ) -> dict[str, object]:

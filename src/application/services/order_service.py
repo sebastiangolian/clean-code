@@ -54,8 +54,8 @@ class OrderService:
         return self._change(order_id, lambda order: order.remove_item(product_id))
 
     def price(self, order: Order) -> PriceBreakdown | None:
-        if order.price is not None:
-            return order.price
+        if order.agreed_price is not None:
+            return order.agreed_price
         if not order.items:
             return None
         return self._pricing.price(order)
@@ -78,7 +78,7 @@ class OrderService:
             name=product.name,
             manufacturer_id=product.manufacturer.id,
             manufacturer_name=product.manufacturer.name,
-            unit_price=product.price,
+            unit_price=product.unit_price,
         )
 
     def _change(self, order_id: str, change: Callable[[Order], None]) -> Order:

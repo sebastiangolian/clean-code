@@ -7,9 +7,9 @@ PayloadFactory = Callable[..., dict[str, object]]
 
 
 def test_create_product_returns_created_product(
-    client: TestClient, product_payload: PayloadFactory
+    client: TestClient, make_product_payload: PayloadFactory
 ) -> None:
-    payload = product_payload(price="12.50", currency="pln")
+    payload = make_product_payload(price="12.50", currency="pln")
 
     response = client.post("/products", json=payload)
 
@@ -18,9 +18,9 @@ def test_create_product_returns_created_product(
 
 
 def test_get_product_returns_stored_product(
-    client: TestClient, product_payload: PayloadFactory
+    client: TestClient, make_product_payload: PayloadFactory
 ) -> None:
-    client.post("/products", json=product_payload(price="12.50"))
+    client.post("/products", json=make_product_payload(price="12.50"))
 
     response = client.get("/products/widget")
 
@@ -29,9 +29,9 @@ def test_get_product_returns_stored_product(
 
 
 def test_amounts_are_returned_with_two_decimal_places(
-    client: TestClient, product_payload: PayloadFactory
+    client: TestClient, make_product_payload: PayloadFactory
 ) -> None:
-    response = client.post("/products", json=product_payload(price="12.5"))
+    response = client.post("/products", json=make_product_payload(price="12.5"))
 
     assert response.json()["unit_price"] == "12.50"
 
@@ -44,11 +44,11 @@ def test_get_unknown_product_returns_404(client: TestClient) -> None:
 
 
 def test_create_duplicate_product_returns_409(
-    client: TestClient, product_payload: PayloadFactory
+    client: TestClient, make_product_payload: PayloadFactory
 ) -> None:
-    client.post("/products", json=product_payload())
+    client.post("/products", json=make_product_payload())
 
-    response = client.post("/products", json=product_payload())
+    response = client.post("/products", json=make_product_payload())
 
     assert response.status_code == 409
 
@@ -64,17 +64,17 @@ def test_create_duplicate_product_returns_409(
     ],
 )
 def test_create_product_rejects_invalid_payload(
-    client: TestClient, product_payload: PayloadFactory, change: dict[str, object]
+    client: TestClient, make_product_payload: PayloadFactory, change: dict[str, object]
 ) -> None:
-    response = client.post("/products", json=product_payload() | change)
+    response = client.post("/products", json=make_product_payload() | change)
 
     assert response.status_code == 422
 
 
 def test_delete_product_removes_it_from_catalog(
-    client: TestClient, product_payload: PayloadFactory
+    client: TestClient, make_product_payload: PayloadFactory
 ) -> None:
-    client.post("/products", json=product_payload())
+    client.post("/products", json=make_product_payload())
 
     response = client.delete("/products/widget")
 
