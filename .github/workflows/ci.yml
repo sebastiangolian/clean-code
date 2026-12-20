@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   quality-and-tests:
-    name: Python 3.15 · unit and e2e tests, lint, types
+    name: Python 3.15 · unit and e2e tests, lint, architecture, types
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -41,6 +41,9 @@ jobs:
 
       - name: Check formatting with Ruff
         run: ruff format --check src
+
+      - name: Check architecture with import-linter
+        run: lint-imports
 
       - name: Check types with mypy
         run: mypy src

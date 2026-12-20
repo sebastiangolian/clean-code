@@ -21,6 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "httpx2>=2.18",
+    "import-linter>=2.18",
     "mypy>=1.15",
     "pytest>=8.3",
     "ruff>=0.11",
@@ -49,3 +50,29 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 strict = true
 files = ["src"]
+
+[tool.importlinter]
+root_packages = ["api", "application", "domain", "infrastructure"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers depend only inwards"
+type = "layers"
+layers = ["api", "infrastructure", "application", "domain"]
+ignored_imports = [
+    "application.sagas.stock_reservation_saga_test -> infrastructure",
+    "application.services.inventory_service_test -> infrastructure",
+    "application.services.order_service_test -> infrastructure",
+    "application.services.product_service_test -> infrastructure",
+]
+
+[[tool.importlinter.contracts]]
+name = "Bounded contexts do not import each other"
+type = "independence"
+modules = ["domain.catalog", "domain.ordering", "domain.inventory"]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application use no web frameworks"
+type = "forbidden"
+source_modules = ["domain", "application"]
+forbidden_modules = ["fastapi", "httpx2", "pydantic", "starlette", "uvicorn"]

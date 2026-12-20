@@ -9,7 +9,7 @@ exposed through a thin FastAPI layer that validates input with Pydantic v2.
 ```bash
 make setup   # create .venv and install the project with dev tools
 make run     # start the API on http://127.0.0.1:8000 (docs at /docs)
-make check   # unit and e2e tests, Ruff, and strict mypy, as in CI
+make check   # unit and e2e tests, Ruff, import rules, and strict mypy, as in CI
 make         # list all targets
 ```
 
@@ -27,6 +27,19 @@ api ─────────────────────────�
 api/app.py ───────> infrastructure ─> domain (implements its repository protocols)
 infrastructure ───> application (implements the EventPublisher and EventSubscriber ports)
 ```
+
+`make arch` (and CI) checks these rules with
+[import-linter](https://github.com/seddonym/import-linter); the contracts are in
+`pyproject.toml`:
+
+- **Layers depend only inwards**: `api` → `infrastructure` → `application` →
+  `domain`; a lower layer never imports a higher one. The only exceptions are the
+  application-layer tests, which use the in-memory repositories, and they are
+  listed by name.
+- **Bounded contexts do not import each other**: `domain.catalog`,
+  `domain.ordering`, and `domain.inventory` share only `domain.shared`.
+- **Domain and application use no web frameworks**: no FastAPI, Pydantic,
+  Starlette, Uvicorn, or HTTP client below the API.
 
 `api/app.py` is the composition root: the only production module that imports
 `infrastructure`, to wire concrete repositories and the event bus into the
