@@ -132,8 +132,9 @@ change to `PricingService`.
 
 `inventory` keeps one `StockItem` aggregate per product: stock on hand and the
 quantity reserved for each order; `available` is on hand minus reserved. A
-reservation larger than `available` raises `InsufficientStockError`, and an order
-can reserve a product only once. `InventoryService.reserve()` reserves all of an
+reservation larger than `available` raises `InsufficientStockError`. Reserving the
+same quantity for the same order again changes nothing, while a different quantity
+for that order is rejected. `InventoryService.reserve()` reserves all of an
 order's products or none: it changes every `StockItem` first and saves them only
 when all reservations succeeded.
 
@@ -163,6 +164,16 @@ submitted the order. The response of `submit` still shows `submitted`, the state
 the order had when the event was published; a later `GET` shows the outcome. With a
 real message broker the saga would run asynchronously, and clients would read the
 outcome the same way.
+
+Brokers deliver events at least once, so the saga is idempotent: a repeated
+`OrderSubmitted` reserves nothing new, one that arrives after the order was cancelled
+is ignored, and releasing stock twice is harmless.
+
+Known limitation: the order is saved before its events are published, and nothing
+retries a failed handler. If the saga fails with an unexpected error, the request
+returns 500 and the order stays `submitted` with no reservation. A production system
+would store the events in the same transaction as the order (a transactional outbox)
+and deliver them with retries.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and

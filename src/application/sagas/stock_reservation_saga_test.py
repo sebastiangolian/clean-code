@@ -37,16 +37,21 @@ def published() -> list[DomainEvent]:
 
 
 @pytest.fixture
+def events() -> InMemoryEventBus:
+    return InMemoryEventBus()
+
+
+@pytest.fixture
 def orders(
     make_product: Callable[..., Product],
     order_repository: InMemoryOrderRepository,
     inventory: InventoryService,
     published: list[DomainEvent],
+    events: InMemoryEventBus,
 ) -> OrderService:
     products = InMemoryProductRepository()
     products.save(make_product("widget"))
     products.save(make_product("gadget"))
-    events = InMemoryEventBus()
     orders = OrderService(order_repository, products, events, PricingService())
     events.subscribe(DomainEvent, published.append)
     StockReservationSaga(orders, inventory).subscribe_to(events)
@@ -105,3 +110,34 @@ def test_cancelling_draft_leaves_stock_untouched(
     orders.cancel(order.id)
 
     assert inventory.get("widget").available == 5
+
+
+def test_repeated_order_submitted_event_reserves_stock_once(
+    orders: OrderService,
+    inventory: InventoryService,
+    events: InMemoryEventBus,
+    published: list[DomainEvent],
+) -> None:
+    order = orders.create([RequestedItem("widget", 2)])
+    orders.submit(order.id)
+    (submitted,) = published
+
+    events.publish([submitted])
+
+    assert inventory.get("widget").reservations == {order.id: 2}
+
+
+def test_late_order_submitted_event_for_cancelled_order_reserves_nothing(
+    orders: OrderService,
+    inventory: InventoryService,
+    events: InMemoryEventBus,
+    published: list[DomainEvent],
+) -> None:
+    order = orders.create([RequestedItem("widget", 2)])
+    orders.submit(order.id)
+    (submitted,) = published
+    orders.cancel(order.id)
+
+    events.publish([submitted])
+
+    assert inventory.get("widget").reserved == 0

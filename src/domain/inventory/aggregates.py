@@ -52,9 +52,13 @@ class StockItem(AggregateRoot):
     def reserve(self, order_id: str, quantity: int) -> None:
         require_text(order_id, "order id")
         require_positive_quantity(quantity)
-        if order_id in self._reservations:
+        reserved = self._reservations.get(order_id)
+        if reserved == quantity:
+            return
+        if reserved is not None:
             raise BusinessRuleError(
-                f"order '{order_id}' already has '{self._product_id}' reserved"
+                f"order '{order_id}' already has {reserved} of "
+                f"'{self._product_id}' reserved"
             )
         if quantity > self.available:
             raise InsufficientStockError(

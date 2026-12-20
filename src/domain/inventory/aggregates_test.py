@@ -48,11 +48,23 @@ def test_cannot_reserve_more_than_available(stock_item: StockItem) -> None:
         stock_item.reserve("order-2", 3)
 
 
-def test_order_cannot_reserve_the_same_product_twice(stock_item: StockItem) -> None:
+def test_repeated_reservation_of_the_same_quantity_changes_nothing(
+    stock_item: StockItem,
+) -> None:
+    stock_item.reserve("order-1", 4)
+
+    stock_item.reserve("order-1", 4)
+
+    assert dict(stock_item.reservations) == {"order-1": 4}
+
+
+def test_order_cannot_reserve_a_different_quantity_of_the_same_product(
+    stock_item: StockItem,
+) -> None:
     stock_item.reserve("order-1", 1)
 
-    with pytest.raises(BusinessRuleError, match="already has 'widget' reserved"):
-        stock_item.reserve("order-1", 1)
+    with pytest.raises(BusinessRuleError, match="already has 1 of 'widget' reserved"):
+        stock_item.reserve("order-1", 2)
 
 
 def test_release_returns_stock_and_ignores_unknown_orders(
