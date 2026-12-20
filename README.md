@@ -54,6 +54,8 @@ leak into orders and the contexts can later become separate services.
 
 - `Product`, `Order`, and `StockItem` are aggregate roots: they inherit `AggregateRoot`, an
   `Entity` that also records domain events (`_record_event()`, `pull_events()`).
+  `AggregateRoot.__new__()` gives every new instance its own empty list of events,
+  so aggregates, plain classes and frozen dataclasses alike, need no extra call.
   `Entity` makes two instances equal when they have the same type and ID
   (`_identity()`); recorded events never affect equality. `Product` is immutable.
 - Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps

@@ -15,6 +15,7 @@ def test_new_stock_item_is_empty() -> None:
     stock_item = StockItem("widget")
 
     assert (stock_item.on_hand, stock_item.reserved, stock_item.available) == (0, 0, 0)
+    assert stock_item.pull_events() == ()
 
 
 def test_restock_adds_to_stock_on_hand(stock_item: StockItem) -> None:

@@ -24,3 +24,7 @@ def test_product_rejects_invalid_text(
 def test_product_is_immutable(make_product: ProductFactory) -> None:
     with pytest.raises(FrozenInstanceError):
         cast(Any, make_product()).name = "Changed"
+
+
+def test_new_product_has_no_events(make_product: ProductFactory) -> None:
+    assert make_product().pull_events() == ()
