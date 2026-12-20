@@ -33,3 +33,19 @@ def test_create_rejects_duplicate_product_id(
 def test_get_rejects_unknown_product(service: ProductService) -> None:
     with pytest.raises(NotFoundError, match="missing"):
         service.get("missing")
+
+
+def test_delete_removes_product(
+    service: ProductService, make_product: Callable[..., Product]
+) -> None:
+    service.create(make_product())
+
+    service.delete("widget")
+
+    with pytest.raises(NotFoundError, match="widget"):
+        service.get("widget")
+
+
+def test_delete_rejects_unknown_product(service: ProductService) -> None:
+    with pytest.raises(NotFoundError, match="missing"):
+        service.delete("missing")

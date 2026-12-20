@@ -15,4 +15,8 @@ def create_product_router(service: ProductService) -> APIRouter:
     def get_product(product_id: str) -> ProductResponse:
         return ProductResponse.from_domain(service.get(product_id))
 
+    @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_product(product_id: str) -> None:
+        service.delete(product_id)
+
     return router

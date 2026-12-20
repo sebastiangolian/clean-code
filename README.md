@@ -145,6 +145,7 @@ hold however the domain is called.
 | --- | --- | --- | --- |
 | `POST` | `/products` | `CreateProductRequest` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
+| `DELETE` | `/products/{product_id}` | — | `204`; orders that already contain the product keep it |
 | `POST` | `/orders` | `CreateOrderRequest` (`items` of `product_id` + `quantity`) | `201` draft order with a generated `order_id` |
 | `GET` | `/orders/{order_id}` | — | order |
 | `POST` | `/orders/{order_id}/items` | `OrderItemRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |

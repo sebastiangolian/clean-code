@@ -11,6 +11,9 @@ class BrokenProductRepository:
     def save(self, product: Product) -> None:
         raise ValueError("internal detail")
 
+    def delete(self, product_id: str) -> None:
+        raise ValueError("internal detail")
+
 
 def test_unexpected_error_returns_500_without_details() -> None:
     client = TestClient(

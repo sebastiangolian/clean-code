@@ -17,6 +17,17 @@ def test_product_repository_returns_saved_product(
     assert repository.get("missing") is None
 
 
+def test_product_repository_forgets_deleted_product(
+    make_product: Callable[..., Product],
+) -> None:
+    repository = InMemoryProductRepository()
+    repository.save(make_product())
+
+    repository.delete("widget")
+
+    assert repository.get("widget") is None
+
+
 def test_order_repository_returns_saved_state(
     make_snapshot: Callable[..., ProductSnapshot],
 ) -> None:

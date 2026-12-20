@@ -91,6 +91,18 @@ def test_add_item_defaults_quantity_to_one(client: TestClient) -> None:
     assert response.json()["items"][0]["quantity"] == 1
 
 
+def test_deleted_product_stays_in_existing_orders_but_cannot_be_ordered(
+    client: TestClient,
+) -> None:
+    order = client.post("/orders/order-1/items", json={"product_id": "widget"}).json()
+
+    client.delete("/products/widget")
+
+    assert client.get("/orders/order-1").json() == order
+    response = client.post("/orders", json={"items": [item_payload("widget")]})
+    assert response.status_code == 404
+
+
 def test_add_unknown_product_returns_404(client: TestClient) -> None:
     response = client.post("/orders/order-1/items", json={"product_id": "missing"})
 

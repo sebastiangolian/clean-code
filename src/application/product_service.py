@@ -17,3 +17,7 @@ class ProductService:
         if product is None:
             raise NotFoundError(f"product '{product_id}' was not found")
         return product
+
+    def delete(self, product_id: str) -> None:
+        self.get(product_id)
+        self._products.delete(product_id)

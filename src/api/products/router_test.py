@@ -69,3 +69,22 @@ def test_create_product_rejects_invalid_payload(
     response = client.post("/products", json=product_payload() | change)
 
     assert response.status_code == 422
+
+
+def test_delete_product_removes_it_from_catalog(
+    client: TestClient, product_payload: PayloadFactory
+) -> None:
+    client.post("/products", json=product_payload())
+
+    response = client.delete("/products/widget")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/products/widget").status_code == 404
+
+
+def test_delete_unknown_product_returns_404(client: TestClient) -> None:
+    response = client.delete("/products/missing")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "product 'missing' was not found"}

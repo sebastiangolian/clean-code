@@ -15,6 +15,9 @@ class InMemoryProductRepository:
     def save(self, product: Product) -> None:
         self._products[product.id] = product
 
+    def delete(self, product_id: str) -> None:
+        self._products.pop(product_id, None)
+
 
 class _OrderRecord(NamedTuple):
     status: OrderStatus
