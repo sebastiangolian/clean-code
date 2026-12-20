@@ -21,6 +21,10 @@ def require_amount(value: Decimal) -> None:
         raise BusinessRuleError(
             f"amount must be a finite, non-negative decimal, got {value!r}"
         )
+    if _decimal_places(value) > 2:
+        raise BusinessRuleError(
+            f"amount must have at most two decimal places, got {value!r}"
+        )
 
 
 def require_currency_code(value: str) -> None:
@@ -28,3 +32,8 @@ def require_currency_code(value: str) -> None:
         raise BusinessRuleError(
             f"currency must be three uppercase letters, got {value!r}"
         )
+
+
+def _decimal_places(value: Decimal) -> int:
+    exponent = value.normalize().as_tuple().exponent
+    return -exponent if isinstance(exponent, int) and exponent < 0 else 0

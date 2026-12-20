@@ -18,7 +18,7 @@ class Money:
 
     @classmethod
     def zero(cls, currency: str) -> Money:
-        return cls(amount=Decimal("0"), currency=currency)
+        return cls(amount=Decimal("0.00"), currency=currency)
 
     def __add__(self, other: Money) -> Money:
         self._ensure_same_currency(other)

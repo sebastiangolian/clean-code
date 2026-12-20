@@ -28,6 +28,14 @@ def test_get_product_returns_stored_product(
     assert response.json()["unit_price"] == "12.50"
 
 
+def test_amounts_are_returned_with_two_decimal_places(
+    client: TestClient, product_payload: PayloadFactory
+) -> None:
+    response = client.post("/products", json=product_payload(price="12.5"))
+
+    assert response.json()["unit_price"] == "12.50"
+
+
 def test_get_unknown_product_returns_404(client: TestClient) -> None:
     response = client.get("/products/missing")
 
@@ -47,7 +55,13 @@ def test_create_duplicate_product_returns_409(
 
 @pytest.mark.parametrize(
     "change",
-    [{"unit_price": 12.5}, {"currency": "PL"}, {"name": " "}, {"unexpected": True}],
+    [
+        {"unit_price": 12.5},
+        {"unit_price": "2.555"},
+        {"currency": "PL"},
+        {"name": " "},
+        {"unexpected": True},
+    ],
 )
 def test_create_product_rejects_invalid_payload(
     client: TestClient, product_payload: PayloadFactory, change: dict[str, object]

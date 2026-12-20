@@ -30,9 +30,9 @@ def test_create_order_returns_empty_draft(client: TestClient) -> None:
         "order_id": "order-2",
         "status": "draft",
         "currency": None,
-        "subtotal": "0",
-        "discount": "0",
-        "total": "0",
+        "subtotal": "0.00",
+        "discount": "0.00",
+        "total": "0.00",
         "items": [],
     }
 

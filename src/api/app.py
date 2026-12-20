@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Iterable
-from decimal import Decimal
 
 from fastapi import FastAPI
 
@@ -10,13 +9,12 @@ from api.products.router import create_product_router
 from application import EventPublisher, OrderService, ProductService
 from domain.catalog import ProductRepository
 from domain.ordering import (
+    DEFAULT_DISCOUNTS,
     DiscountRule,
-    MinimumSubtotal,
     OrderRepository,
-    PercentageDiscount,
     PricingService,
 )
-from domain.shared import DomainEvent, Money
+from domain.shared import DomainEvent
 from infrastructure import (
     InMemoryEventBus,
     InMemoryOrderRepository,
@@ -24,13 +22,6 @@ from infrastructure import (
 )
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_DISCOUNTS = (
-    PercentageDiscount(
-        percent=Decimal("10"),
-        applies_to=MinimumSubtotal(Money(amount=Decimal("100"), currency="USD")),
-    ),
-)
 
 
 def create_app(

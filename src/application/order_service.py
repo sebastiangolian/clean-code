@@ -6,9 +6,9 @@ from application.ports import EventPublisher
 from domain.catalog import ProductRepository
 from domain.ordering import (
     Order,
+    OrderPricing,
     OrderRepository,
     PriceBreakdown,
-    PricingService,
     ProductSnapshot,
 )
 
@@ -24,7 +24,7 @@ class OrderService:
         orders: OrderRepository,
         products: ProductRepository,
         events: EventPublisher,
-        pricing: PricingService,
+        pricing: OrderPricing,
     ) -> None:
         self._orders = orders
         self._products = products
@@ -54,6 +54,10 @@ class OrderService:
         return self._change(order_id, lambda order: order.remove_item(product_id))
 
     def price(self, order: Order) -> PriceBreakdown | None:
+        if order.price is not None:
+            return order.price
+        if not order.items:
+            return None
         return self._pricing.price(order)
 
     def submit(self, order_id: str) -> Order:

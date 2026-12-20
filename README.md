@@ -20,15 +20,20 @@ Tests live next to the code they cover, in `*_test.py` files under `src/`.
 Dependencies point inwards only:
 
 ```text
-api ────────────> application ──> domain
-infrastructure ───────────────────> domain (implements its repository protocols)
+api ──────────────> application ──> domain
+api ──────────────────────────────> domain (maps domain objects to responses)
+api/app.py ───────> infrastructure ─> domain (implements its repository protocols)
 ```
+
+`api/app.py` is the composition root: the only production module that imports
+`infrastructure`, to wire concrete repositories and the event bus into the
+services.
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
-| `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
+| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
+| `application` | `ProductService` and `OrderService` use cases, the `RequestedItem` input of `OrderService`, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
+| `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status, items, and agreed price) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
 | `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
 
 `create_app()` wires services to repositories and the event publisher and accepts
@@ -61,6 +66,8 @@ leak into orders and the two contexts can later become separate services.
   choose it. It is a plain class: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `subtotal` (before discounts) is `Money`, or `None` while the order is empty.
+  On submit it keeps the agreed `price`, so later changes to the discount rules
+  do not change submitted or approved orders.
 
 Rules enforced by the domain:
 
@@ -68,8 +75,9 @@ Rules enforced by the domain:
 - Adding a product again increases its quantity; different data under the same
   product ID is rejected.
 - Quantities are positive integers; amounts are finite, non-negative `Decimal`
-  values, and binary floats are rejected.
-- Currencies are normalized to three uppercase letters.
+  values with at most two decimal places, and binary floats are rejected.
+- Currencies are three uppercase letters (the API uppercases them first).
+- A submitted or approved order has an agreed price that matches its items.
 
 ```text
 DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
@@ -77,26 +85,30 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
   └──── cancel() ─────────┴──── cancel() ──────> CANCELLED
 ```
 
-Only drafts can be edited or submitted, and an empty order cannot be submitted.
-Allowed transitions are declared in one table in `domain/ordering/aggregates.py`, so
-a new status changes that table rather than several methods. Each transition
+Only drafts can be edited or submitted, and `Order` itself rejects submitting an
+empty order. Which status may move to which is declared in one table in
+`domain/ordering/aggregates.py`, so changing the allowed transitions changes only
+that table. Each transition
 records a domain event (`OrderSubmitted` with the discounted total, `OrderApproved`,
 `OrderCancelled`); `OrderService` publishes them through `EventPublisher` after
 the order is saved, and a rejected change publishes nothing.
 Domain errors derive from `DomainError`: invalid transitions raise
 `InvalidOrderStateError`, and broken rules such as mixed currencies raise
-`BusinessRuleError`. `Order.restore()` rebuilds a stored order and checks the same
-rules.
+`BusinessRuleError`. `Order.restore()` rebuilds a stored order and rejects a
+corrupt record instead of repairing it: mixed currencies, a product listed twice,
+or an agreed price that does not match the status or the items.
 
 ### Pricing: a domain service and specifications
 
 Discounts belong neither to `Order` nor to `Money`, so they live in a domain
 service, `PricingService` (`domain/ordering/services.py`). It returns a
-`PriceBreakdown` (subtotal, discount, total) from a list of `DiscountRule`s; the
-sum of discounts never exceeds the subtotal. Discount rules are policies
+`PriceBreakdown` from a list of `DiscountRule`s. `PriceBreakdown` holds the
+subtotal and discount, derives `total`, and rejects a discount in another currency
+or above the subtotal; the service caps the sum of discounts at the subtotal. Discount rules are policies
 (`domain/ordering/policies.py`): interchangeable rule objects that the service
 applies without knowing their kind. `Order.submit(pricing)` takes the
-service as an argument, so the submitted event carries the price after discounts.
+service as an argument and keeps the result, so the order and the submitted
+event carry the price after discounts. An empty order has no price.
 `Order` depends only on the small `OrderPricing` protocol defined next to the
 service in `services.py`; it imports the protocol for type checking only, which
 avoids a circular import because the service itself uses `Order`.
@@ -109,8 +121,8 @@ specification. `Specification[T]` (`domain/shared/specifications.py`) combines w
 rounded half up to cents. A new kind of discount is a new `DiscountRule`, with no
 change to `PricingService`.
 
-`create_app()` takes the discount rules; by default orders from 100 USD get 10%
-off.
+`DEFAULT_DISCOUNTS` in `policies.py` gives orders from 100 USD 10% off;
+`create_app()` uses it unless it is given other discount rules.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
@@ -137,8 +149,11 @@ hold however the domain is called.
 | `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
-Order responses contain `subtotal`, `discount`, and `total` (after discount).
-Amounts are sent and returned as decimal strings such as `"12.50"`. Application
+Order responses contain `subtotal`, `discount`, and `total` (after discount):
+a draft is priced with the current discount rules, and a submitted order shows its
+agreed price.
+Amounts are sent and returned as decimal strings and always have two decimal
+places, such as `"12.50"`; a request amount with more than two is rejected. Application
 and domain errors are returned as `{"detail": "<message>"}`; an invalid request
 body returns FastAPI's standard 422 response, where `detail` is a list of field
 errors:

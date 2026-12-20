@@ -6,6 +6,7 @@ from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
 from domain.ordering.value_objects import (
     OrderItem,
     OrderStatus,
+    PriceBreakdown,
     ProductSnapshot,
 )
 from domain.shared import AggregateRoot, BusinessRuleError, Money
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from domain.ordering.services import OrderPricing
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
+_PRICED_STATUSES = frozenset({OrderStatus.SUBMITTED, OrderStatus.APPROVED})
 _ALLOWED_TRANSITIONS = {
     OrderStatus.SUBMITTED: frozenset({OrderStatus.DRAFT}),
     OrderStatus.APPROVED: frozenset({OrderStatus.SUBMITTED}),
@@ -28,15 +30,22 @@ class Order(AggregateRoot):
         self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
+        self._price: PriceBreakdown | None = None
 
     @classmethod
     def restore(
-        cls, order_id: str, status: OrderStatus, items: Iterable[OrderItem]
+        cls,
+        order_id: str,
+        status: OrderStatus,
+        items: Iterable[OrderItem],
+        price: PriceBreakdown | None = None,
     ) -> Order:
         order = cls(order_id)
         for item in items:
-            order._merge_item(item)
+            order._append_restored_item(item)
         order._status = status
+        order._price = price
+        order._ensure_price_matches_status()
         return order
 
     @property
@@ -62,6 +71,10 @@ class Order(AggregateRoot):
         first, *others = self._items
         return sum((item.total for item in others), start=first.total)
 
+    @property
+    def price(self) -> PriceBreakdown | None:
+        return self._price
+
     def add_item(self, product: ProductSnapshot, quantity: int = 1) -> None:
         self._ensure_editable()
         self._merge_item(OrderItem(product=product, quantity=quantity))
@@ -77,9 +90,10 @@ class Order(AggregateRoot):
 
     def submit(self, pricing: OrderPricing) -> None:
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
-        price = pricing.price(self)
-        if price is None:
+        if not self._items:
             raise InvalidOrderStateError("an empty order cannot be submitted")
+        price = pricing.price(self)
+        self._price = price
         self._status = OrderStatus.SUBMITTED
         self._record_event(OrderSubmitted(order_id=self._id, total=price.total))
 
@@ -107,6 +121,23 @@ class Order(AggregateRoot):
             raise InvalidOrderStateError(
                 f"order cannot change status from '{self._status}' to '{target}'"
             )
+
+    def _ensure_price_matches_status(self) -> None:
+        if self._price is None:
+            if self._status in _PRICED_STATUSES:
+                raise BusinessRuleError(
+                    f"a {self._status} order must have an agreed price"
+                )
+        elif self._status is OrderStatus.DRAFT or self._price.subtotal != self.subtotal:
+            raise BusinessRuleError("the agreed price does not match the order")
+
+    def _append_restored_item(self, item: OrderItem) -> None:
+        if self._find_item_index(item.product.id) is not None:
+            raise BusinessRuleError(
+                f"product '{item.product.id}' appears more than once in an order"
+            )
+        self._ensure_same_currency(item)
+        self._items.append(item)
 
     def _merge_item(self, item: OrderItem) -> None:
         self._ensure_same_currency(item)

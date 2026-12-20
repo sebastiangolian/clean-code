@@ -13,6 +13,7 @@ from domain.ordering import (
     OrderStatus,
     OrderSubmitted,
     PercentageDiscount,
+    PriceBreakdown,
     PricingService,
     ProductSnapshot,
 )
@@ -21,6 +22,11 @@ from domain.shared import BusinessRuleError, Money
 SnapshotFactory = Callable[..., ProductSnapshot]
 NO_DISCOUNTS = PricingService()
 USD_0 = Money(amount=Decimal("0"), currency="USD")
+
+
+class AlwaysPriced:
+    def price(self, order: Order) -> PriceBreakdown:
+        return PriceBreakdown(subtotal=USD_0, discount=USD_0)
 
 
 def submit(order: Order) -> None:
@@ -125,9 +131,9 @@ def test_draft_and_submitted_orders_can_be_cancelled(
     assert draft.status is OrderStatus.CANCELLED
 
 
-def test_empty_order_cannot_be_submitted() -> None:
+def test_empty_order_cannot_be_submitted_whatever_the_pricing() -> None:
     with pytest.raises(InvalidOrderStateError, match="empty"):
-        Order("order-1").submit(NO_DISCOUNTS)
+        Order("order-1").submit(AlwaysPriced())
 
 
 @pytest.mark.parametrize(
@@ -168,10 +174,44 @@ def test_order_identity_is_based_on_order_id(draft: Order) -> None:
 
 
 def test_restore_rebuilds_saved_state(draft: Order) -> None:
-    order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.items)
+    draft.submit(NO_DISCOUNTS)
+
+    order = Order.restore("order-1", draft.status, draft.items, draft.price)
 
     assert order.status is OrderStatus.SUBMITTED
     assert order.items == draft.items
+    assert order.price == draft.price
+
+
+def test_restore_rejects_product_listed_twice(draft: Order) -> None:
+    with pytest.raises(BusinessRuleError, match="more than once"):
+        Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *draft.items])
+
+
+@pytest.mark.parametrize(
+    ("status", "with_items", "with_price", "message"),
+    [
+        (OrderStatus.SUBMITTED, True, False, "must have an agreed price"),
+        (OrderStatus.APPROVED, False, False, "must have an agreed price"),
+        (OrderStatus.DRAFT, True, True, "does not match"),
+        (OrderStatus.SUBMITTED, False, True, "does not match"),
+    ],
+)
+def test_restore_rejects_price_inconsistent_with_status(
+    draft: Order, status: OrderStatus, with_items: bool, with_price: bool, message: str
+) -> None:
+    items = draft.items if with_items else ()
+    price = NO_DISCOUNTS.price(draft) if with_price else None
+
+    with pytest.raises(BusinessRuleError, match=message):
+        Order.restore("order-1", status, items, price)
+
+
+def test_cancelled_empty_draft_can_be_restored() -> None:
+    order = Order.restore("order-1", OrderStatus.CANCELLED, ())
+
+    assert order.status is OrderStatus.CANCELLED
+    assert order.price is None
 
 
 def test_restore_enforces_order_rules(
@@ -203,18 +243,24 @@ def test_lifecycle_changes_record_events(draft: Order) -> None:
 
 
 def test_restored_order_has_no_events(draft: Order) -> None:
-    order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.items)
+    order = Order.restore("order-1", OrderStatus.DRAFT, draft.items)
 
     assert order.pull_events() == ()
 
 
-def test_submitted_event_carries_discounted_total(draft: Order) -> None:
+def test_submitted_order_keeps_agreed_price_and_event_carries_its_total(
+    draft: Order,
+) -> None:
     pricing = PricingService(
         [PercentageDiscount(percent=Decimal("20"), applies_to=MinimumSubtotal(USD_0))]
     )
 
     draft.submit(pricing)
 
+    assert draft.price == PriceBreakdown(
+        subtotal=Money(amount=Decimal("2.50"), currency="USD"),
+        discount=Money(amount=Decimal("0.50"), currency="USD"),
+    )
     assert draft.pull_events() == (
         OrderSubmitted(
             order_id="order-1", total=Money(amount=Decimal("2.00"), currency="USD")

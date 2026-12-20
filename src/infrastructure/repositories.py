@@ -2,7 +2,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from domain.catalog import Product
-from domain.ordering import Order, OrderItem, OrderStatus
+from domain.ordering import Order, OrderItem, OrderStatus, PriceBreakdown
 
 
 class InMemoryProductRepository:
@@ -19,6 +19,7 @@ class InMemoryProductRepository:
 class _OrderRecord(NamedTuple):
     status: OrderStatus
     items: tuple[OrderItem, ...]
+    price: PriceBreakdown | None
 
 
 class InMemoryOrderRepository:
@@ -29,10 +30,10 @@ class InMemoryOrderRepository:
         record = self._orders.get(order_id)
         if record is None:
             return None
-        return Order.restore(order_id, record.status, record.items)
+        return Order.restore(order_id, record.status, record.items, record.price)
 
     def next_id(self) -> str:
         return str(uuid4())
 
     def save(self, order: Order) -> None:
-        self._orders[order.id] = _OrderRecord(order.status, order.items)
+        self._orders[order.id] = _OrderRecord(order.status, order.items, order.price)

@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from api.fields import NonEmptyText, PositiveQuantity, StrictModel
+from api.fields import MoneyAmount, NonEmptyText, PositiveQuantity, StrictModel
 from application import RequestedItem
 from domain.ordering import Order, OrderItem, OrderStatus, PriceBreakdown
 
@@ -25,9 +25,9 @@ class OrderItemResponse(StrictModel):
     manufacturer_id: str
     manufacturer_name: str
     quantity: int
-    unit_price: Decimal
+    unit_price: MoneyAmount
     currency: str
-    total: Decimal
+    total: MoneyAmount
 
     @classmethod
     def from_domain(cls, item: OrderItem) -> OrderItemResponse:
@@ -47,9 +47,9 @@ class OrderResponse(StrictModel):
     order_id: str
     status: OrderStatus
     currency: str | None
-    subtotal: Decimal
-    discount: Decimal
-    total: Decimal
+    subtotal: MoneyAmount
+    discount: MoneyAmount
+    total: MoneyAmount
     items: list[OrderItemResponse]
 
     @classmethod

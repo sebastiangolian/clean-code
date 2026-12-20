@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from decimal import Decimal
 
 import pytest
 
@@ -11,11 +10,9 @@ from domain.ordering import (
 )
 from domain.shared import Money
 
-
-def order_of(snapshot: ProductSnapshot, quantity: int = 1) -> Order:
-    order = Order("order-1")
-    order.add_item(snapshot, quantity)
-    return order
+SnapshotFactory = Callable[..., ProductSnapshot]
+MoneyFactory = Callable[[str], Money]
+OrderFactory = Callable[..., Order]
 
 
 @pytest.mark.parametrize(
@@ -23,27 +20,27 @@ def order_of(snapshot: ProductSnapshot, quantity: int = 1) -> Order:
     [("99.99", "USD", False), ("100", "USD", True), ("500", "EUR", False)],
 )
 def test_minimum_subtotal_compares_amounts_in_the_same_currency(
-    make_snapshot: Callable[..., ProductSnapshot],
+    make_snapshot: SnapshotFactory,
+    make_order: OrderFactory,
+    usd: MoneyFactory,
     price: str,
     currency: str,
     expected: bool,
 ) -> None:
-    spec = MinimumSubtotal(Money(amount=Decimal("100"), currency="USD"))
+    spec = MinimumSubtotal(usd("100"))
+    order = make_order(make_snapshot(price=price, currency=currency))
 
-    assert (
-        spec.is_satisfied_by(order_of(make_snapshot(price=price, currency=currency)))
-        is expected
-    )
+    assert spec.is_satisfied_by(order) is expected
 
 
-def test_minimum_subtotal_is_not_met_by_empty_order() -> None:
-    spec = MinimumSubtotal(Money(amount=Decimal("0"), currency="USD"))
-
-    assert not spec.is_satisfied_by(Order("order-1"))
+def test_minimum_subtotal_is_not_met_by_empty_order(usd: MoneyFactory) -> None:
+    assert not MinimumSubtotal(usd("0")).is_satisfied_by(Order("order-1"))
 
 
-def test_contains_manufacturer(make_snapshot: Callable[..., ProductSnapshot]) -> None:
-    order = order_of(make_snapshot())
+def test_contains_manufacturer(
+    make_snapshot: SnapshotFactory, make_order: OrderFactory
+) -> None:
+    order = make_order(make_snapshot())
 
     assert ContainsManufacturer("acme").is_satisfied_by(order)
     assert not ContainsManufacturer("other").is_satisfied_by(order)

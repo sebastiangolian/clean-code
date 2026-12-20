@@ -31,6 +31,7 @@ def test_order_repository_returns_saved_state(
     assert stored is not None
     assert stored.status is OrderStatus.SUBMITTED
     assert stored.items == order.items
+    assert stored.price == order.price
     assert repository.get("missing") is None
 
 

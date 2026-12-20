@@ -5,10 +5,11 @@ from typing import Any
 
 import pytest
 
-from domain.ordering import OrderItem, ProductSnapshot
+from domain.ordering import OrderItem, PriceBreakdown, ProductSnapshot
 from domain.shared import BusinessRuleError, Money
 
 SnapshotFactory = Callable[..., ProductSnapshot]
+MoneyFactory = Callable[[str], Money]
 
 
 def test_order_item_total_and_added_quantity(make_snapshot: SnapshotFactory) -> None:
@@ -34,3 +35,23 @@ def test_product_snapshot_rejects_invalid_text(
 ) -> None:
     with pytest.raises(BusinessRuleError):
         replace(make_snapshot(), **changes)
+
+
+def test_price_breakdown_total_is_subtotal_minus_discount(usd: MoneyFactory) -> None:
+    price = PriceBreakdown(subtotal=usd("10.00"), discount=usd("2.50"))
+
+    assert price.total == usd("7.50")
+
+
+@pytest.mark.parametrize(
+    ("discount", "message"),
+    [
+        (Money(amount=Decimal("1"), currency="EUR"), "subtotal's currency"),
+        (Money(amount=Decimal("10.01"), currency="USD"), "cannot exceed"),
+    ],
+)
+def test_price_breakdown_rejects_invalid_discount(
+    usd: MoneyFactory, discount: Money, message: str
+) -> None:
+    with pytest.raises(BusinessRuleError, match=message):
+        PriceBreakdown(subtotal=usd("10.00"), discount=discount)

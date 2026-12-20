@@ -11,10 +11,12 @@ from application import (
 from domain.catalog import Product
 from domain.ordering import (
     InvalidOrderStateError,
+    MinimumSubtotal,
     OrderApproved,
     OrderItemNotFoundError,
     OrderStatus,
     OrderSubmitted,
+    PercentageDiscount,
     PricingService,
     ProductSnapshot,
 )
@@ -156,3 +158,38 @@ def test_catalog_product_is_translated_into_ordering_snapshot(
     order = service.add_item("order-1", "widget", 1)
 
     assert order.items[0].product == make_snapshot()
+
+
+def test_submitted_order_keeps_its_price_when_discounts_change(
+    make_product: Callable[..., Product],
+    order_repository: InMemoryOrderRepository,
+) -> None:
+    products = InMemoryProductRepository()
+    products.save(make_product(price="10.00"))
+    half_off = PercentageDiscount(
+        percent=Decimal("50"),
+        applies_to=MinimumSubtotal(Money(amount=Decimal("0"), currency="USD")),
+    )
+    before = OrderService(
+        order_repository, products, InMemoryEventBus(), PricingService([half_off])
+    )
+    order = before.create([RequestedItem("widget", 1)])
+    before.submit(order.id)
+
+    after = OrderService(
+        order_repository, products, InMemoryEventBus(), PricingService()
+    )
+    price = after.price(after.get(order.id))
+
+    assert price is not None
+    assert price.total == Money(amount=Decimal("5.00"), currency="USD")
+
+
+def test_draft_is_priced_with_current_discounts_and_empty_draft_has_no_price(
+    service: OrderService,
+) -> None:
+    assert service.price(service.get("order-1")) is None
+
+    order = service.add_item("order-1", "widget", 2)
+
+    assert service.price(order) is not None

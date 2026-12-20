@@ -1,6 +1,10 @@
-from decimal import Decimal
-
-from api.fields import CurrencyCode, NonEmptyText, NonNegativeAmount, StrictModel
+from api.fields import (
+    CurrencyCode,
+    MoneyAmount,
+    NonEmptyText,
+    NonNegativeAmount,
+    StrictModel,
+)
 from domain.catalog import Manufacturer, Product
 from domain.shared import Money
 
@@ -33,7 +37,7 @@ class ProductResponse(StrictModel):
     product_id: str
     name: str
     manufacturer: ManufacturerData
-    unit_price: Decimal
+    unit_price: MoneyAmount
     currency: str
 
     @classmethod

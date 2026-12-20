@@ -1,7 +1,17 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, StrictStr
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+)
+
+_CENT = Decimal("0.01")
 
 
 class StrictModel(BaseModel):
@@ -19,6 +29,10 @@ def reject_float_or_bool(value: object) -> object:
     return value
 
 
+def to_cents(value: Decimal) -> Decimal:
+    return value.quantize(_CENT)
+
+
 def normalize_currency(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
@@ -28,8 +42,9 @@ PositiveQuantity = Annotated[StrictInt, Field(gt=0)]
 NonNegativeAmount = Annotated[
     Decimal,
     BeforeValidator(reject_float_or_bool),
-    Field(ge=Decimal("0"), allow_inf_nan=False),
+    Field(ge=Decimal("0"), allow_inf_nan=False, decimal_places=2),
 ]
+MoneyAmount = Annotated[Decimal, AfterValidator(to_cents)]
 CurrencyCode = Annotated[
     StrictStr,
     BeforeValidator(normalize_currency),
