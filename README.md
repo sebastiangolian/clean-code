@@ -191,6 +191,20 @@ fields. Domain objects are frozen dataclasses that check their invariants in
 never transform them. Rules such as one currency per order stay in `Order`, so they
 hold however the domain is called.
 
+## Deliberate simplifications
+
+Some textbook abstractions are left out on purpose, because they would add code
+without solving a problem this project has. Each one has a point at which it
+becomes worth adding:
+
+| Simplification | Why it is enough now | Add the abstraction when |
+| --- | --- | --- |
+| `OrderService` translates a catalog `Product` into a `ProductSnapshot` in a private method that reads `ProductRepository`, instead of going through its own catalog port. | Both contexts run in one process, and the translation is a few lines. | The catalog becomes a separate service: ordering then needs a port with an adapter, for example an HTTP client. |
+| `ProductService.create()` takes a `Product` that the API builds from the request, instead of a plain input such as `RequestedItem`. | The request already holds all product data, and creating a product has no logic beyond building it. | Products are created from another entry point too, such as a file import or a message consumer, or creation gains its own rules. |
+| `StockReservationSaga` depends on `OrderService` and `InventoryService` directly, not on interfaces. | Each has one implementation, and tests use the real services with in-memory repositories. | The saga has to work with another implementation, such as a remote inventory service. |
+| `Product` and `StockItem` record no domain events, although `AggregateRoot` supports them. | Nothing reacts to product or stock changes yet. | Another context or a saga needs to react to them. |
+| The event bus is in memory and synchronous, with no transactional outbox (see the known limitation above). | Orders and events live in the same process memory, so a crash loses both together and they cannot drift apart. | Orders are stored in a database or events go through a message broker. |
+
 ## HTTP API
 
 | Method | Path | Body | Result |
