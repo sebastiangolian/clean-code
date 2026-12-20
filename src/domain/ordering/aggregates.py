@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
 from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
@@ -12,9 +12,6 @@ from domain.ordering.value_objects import (
 from domain.shared import AggregateRoot, BusinessRuleError, Money
 from domain.shared.validation import require_text
 
-if TYPE_CHECKING:
-    from domain.ordering.services import OrderPricing
-
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
 _PRICED_STATUSES = frozenset({OrderStatus.SUBMITTED, OrderStatus.APPROVED})
 _ALLOWED_TRANSITIONS = {
@@ -22,6 +19,10 @@ _ALLOWED_TRANSITIONS = {
     OrderStatus.APPROVED: frozenset({OrderStatus.SUBMITTED}),
     OrderStatus.CANCELLED: frozenset({OrderStatus.DRAFT, OrderStatus.SUBMITTED}),
 }
+
+
+class OrderPricing(Protocol):
+    def price(self, order: Order) -> PriceBreakdown: ...
 
 
 class Order(AggregateRoot):

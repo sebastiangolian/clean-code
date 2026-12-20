@@ -1,4 +1,4 @@
-from domain.ordering.aggregates import Order
+from domain.ordering.aggregates import Order, OrderPricing
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
 from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
 from domain.ordering.policies import (
@@ -7,7 +7,7 @@ from domain.ordering.policies import (
     PercentageDiscount,
 )
 from domain.ordering.repositories import OrderRepository
-from domain.ordering.services import OrderPricing, PricingService
+from domain.ordering.services import PricingService
 from domain.ordering.specifications import ContainsProductsOf, HasMinimumSubtotal
 from domain.ordering.value_objects import (
     OrderItem,

@@ -1,14 +1,9 @@
 from collections.abc import Iterable
-from typing import Protocol
 
-from domain.ordering.aggregates import Order
+from domain.ordering.aggregates import Order, OrderPricing
 from domain.ordering.policies import DiscountRule
 from domain.ordering.value_objects import PriceBreakdown
 from domain.shared import BusinessRuleError, Money
-
-
-class OrderPricing(Protocol):
-    def price(self, order: Order) -> PriceBreakdown: ...
 
 
 class PricingService(OrderPricing):

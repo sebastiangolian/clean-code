@@ -113,9 +113,10 @@ or above the subtotal; the service caps the sum of discounts at the subtotal. Di
 applies without knowing their kind. `Order.submit(pricing)` takes the
 service as an argument and keeps the result, so the order and the submitted
 event carry the price after discounts. An empty order has no price.
-`Order` depends only on the small `OrderPricing` protocol defined next to the
-service in `services.py`; it imports the protocol for type checking only, which
-avoids a circular import because the service itself uses `Order`.
+`Order` depends only on the small `OrderPricing` protocol, which is defined next
+to `Order` in `aggregates.py`: the code that uses an abstraction owns it, and
+`PricingService` in `services.py` implements it. This also keeps the dependency one
+way, from `services.py` to `aggregates.py`, with no circular import.
 
 `PercentageDiscount(percent, applies_to)` decides when it applies through a
 specification. `Specification[T]` (`domain/shared/specifications.py`) combines with
