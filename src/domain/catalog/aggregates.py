@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 
-from domain.catalog.manufacturer import Manufacturer
-from domain.shared import Entity, Money
+from domain.catalog.value_objects import Manufacturer
+from domain.shared import AggregateRoot, Money
 from domain.shared.validation import require_text
 
 
 @dataclass(frozen=True, eq=False, slots=True)
-class Product(Entity):
+class Product(AggregateRoot):
     id: str
     name: str
     manufacturer: Manufacturer

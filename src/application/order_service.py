@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from application.errors import NotFoundError
-from application.events import EventPublisher
+from application.ports import EventPublisher
 from domain.catalog import ProductRepository
 from domain.ordering import (
     Order,

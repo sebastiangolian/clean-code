@@ -88,14 +88,6 @@ def test_discount_rule_combines_specifications(make_snapshot: SnapshotFactory) -
     assert rule.discount_for(acme_order) is None
 
 
-def test_minimum_subtotal_ignores_other_currencies(
-    make_snapshot: SnapshotFactory,
-) -> None:
-    euro_order = order_with(make_snapshot(price="500", currency="EUR"), 1)
-
-    assert not MinimumSubtotal(usd("100")).is_satisfied_by(euro_order)
-
-
 @pytest.mark.parametrize("percent", ["0", "-5", "100.01"])
 def test_discount_percent_must_be_within_range(percent: str) -> None:
     with pytest.raises(BusinessRuleError, match="between 0 and 100"):

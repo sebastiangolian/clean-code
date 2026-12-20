@@ -26,10 +26,10 @@ infrastructure ───────────────────> domain
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `errors.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
+| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` mixin, `Money`, validation helpers, base errors and events). Each context owns its entities, value objects, rules, and repository `Protocol`s. Plain Python only: frozen `dataclasses`, no third-party libraries. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `specifications.py` for the Specification pattern and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
 
 `create_app()` wires services to repositories and the event publisher and accepts
 other implementations of each, so storage or messaging can change without touching
@@ -43,9 +43,12 @@ of the catalog's `Product`; `OrderService` translates a catalog product into a
 snapshot (an anti-corruption layer), so a change in the catalog model does not
 leak into orders and the two contexts can later become separate services.
 
-- `Product` is an immutable entity and aggregate root. `Entity` makes two
-  instances equal when they have the same type and ID (`_identity()`).
-  Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
+- `Product` and `Order` are aggregate roots: they inherit `AggregateRoot`, an
+  `Entity` that also records domain events (`_record_event()`, `pull_events()`).
+  `Entity` makes two instances equal when they have the same type and ID
+  (`_identity()`); recorded events never affect equality.
+- `Product` is an immutable aggregate root.
+- Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
   prefixed names such as `product_id` in its JSON.
 - `Manufacturer` is a value object describing the product; it has no lifecycle
   or repository of its own.
@@ -77,7 +80,7 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 ```
 
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
-Allowed transitions are declared in one table in `domain/ordering/order.py`, so
+Allowed transitions are declared in one table in `domain/ordering/aggregates.py`, so
 a new status changes that table rather than several methods. Each transition
 records a domain event (`OrderSubmitted` with the discounted total, `OrderApproved`,
 `OrderCancelled`); `OrderService` publishes them through `EventPublisher` after
@@ -90,14 +93,16 @@ rules.
 ### Pricing: a domain service and specifications
 
 Discounts belong neither to `Order` nor to `Money`, so they live in a domain
-service, `PricingService` (`domain/ordering/pricing.py`). It returns a
+service, `PricingService` (`domain/ordering/services.py`). It returns a
 `PriceBreakdown` (subtotal, discount, total) from a list of `DiscountRule`s; the
 sum of discounts never exceeds the subtotal. `Order.submit(pricing)` takes the
 service as an argument, so the submitted event carries the price after discounts.
-`Order` depends only on the small `OrderPricing` protocol, not on the service.
+`Order` depends only on the small `OrderPricing` protocol defined next to the
+service in `services.py`; it imports the protocol for type checking only, which
+avoids a circular import because the service itself uses `Order`.
 
 `PercentageDiscount(percent, applies_to)` decides when it applies through a
-specification. `Specification[T]` (`domain/shared/specification.py`) combines with
+specification. `Specification[T]` (`domain/shared/specifications.py`) combines with
 `&`, `|`, and `~`; `ordering` provides `MinimumSubtotal` and
 `ContainsManufacturer`, for example
 `MinimumSubtotal(usd_100) & ~ContainsManufacturer("acme")`. Percentages are

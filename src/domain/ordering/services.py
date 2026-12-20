@@ -3,9 +3,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from domain.ordering.order import Order
-from domain.ordering.price_breakdown import PriceBreakdown
+from domain.ordering.aggregates import Order
+from domain.ordering.value_objects import PriceBreakdown
 from domain.shared import BusinessRuleError, Money, Specification
+
+
+class OrderPricing(Protocol):
+    def price(self, order: Order) -> PriceBreakdown | None: ...
 
 
 class DiscountRule(Protocol):

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from domain.catalog.product import Product
+from domain.catalog.aggregates import Product
 
 
 class ProductRepository(Protocol):

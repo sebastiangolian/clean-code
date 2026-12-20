@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from domain.ordering.order import Order
+from domain.ordering.aggregates import Order
 from domain.shared import Money, Specification
 
 

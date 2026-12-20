@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from domain.ordering.order import Order
+from domain.ordering.aggregates import Order
 
 
 class OrderRepository(Protocol):

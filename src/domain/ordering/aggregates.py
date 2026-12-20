@@ -1,14 +1,18 @@
 from collections.abc import Iterable
-from typing import Protocol
+from typing import TYPE_CHECKING
 
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
 from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
-from domain.ordering.order_item import OrderItem
-from domain.ordering.order_status import OrderStatus
-from domain.ordering.price_breakdown import PriceBreakdown
-from domain.ordering.product_snapshot import ProductSnapshot
-from domain.shared import BusinessRuleError, DomainEvent, Entity, Money
+from domain.ordering.value_objects import (
+    OrderItem,
+    OrderStatus,
+    ProductSnapshot,
+)
+from domain.shared import AggregateRoot, BusinessRuleError, Money
 from domain.shared.validation import require_text
+
+if TYPE_CHECKING:
+    from domain.ordering.services import OrderPricing
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
 _ALLOWED_TRANSITIONS = {
@@ -18,17 +22,12 @@ _ALLOWED_TRANSITIONS = {
 }
 
 
-class OrderPricing(Protocol):
-    def price(self, order: Order) -> PriceBreakdown | None: ...
-
-
-class Order(Entity):
+class Order(AggregateRoot):
     def __init__(self, order_id: str) -> None:
         require_text(order_id, "order id")
         self._id = order_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
-        self._events: list[DomainEvent] = []
 
     @classmethod
     def restore(
@@ -82,22 +81,17 @@ class Order(Entity):
         if price is None:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         self._status = OrderStatus.SUBMITTED
-        self._events.append(OrderSubmitted(order_id=self._id, total=price.total))
+        self._record_event(OrderSubmitted(order_id=self._id, total=price.total))
 
     def approve(self) -> None:
         self._ensure_transition_allowed(OrderStatus.APPROVED)
         self._status = OrderStatus.APPROVED
-        self._events.append(OrderApproved(order_id=self._id))
+        self._record_event(OrderApproved(order_id=self._id))
 
     def cancel(self) -> None:
         self._ensure_transition_allowed(OrderStatus.CANCELLED)
         self._status = OrderStatus.CANCELLED
-        self._events.append(OrderCancelled(order_id=self._id))
-
-    def pull_events(self) -> tuple[DomainEvent, ...]:
-        events = tuple(self._events)
-        self._events.clear()
-        return events
+        self._record_event(OrderCancelled(order_id=self._id))
 
     def _identity(self) -> object:
         return self._id
