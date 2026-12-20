@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from domain.ordering.aggregates import Order
-from domain.ordering.specifications import MinimumSubtotal
+from domain.ordering.specifications import HasMinimumSubtotal
 from domain.shared import BusinessRuleError, Money, Specification
 
 
@@ -32,6 +32,6 @@ class PercentageDiscount(DiscountRule):
 DEFAULT_DISCOUNTS: tuple[DiscountRule, ...] = (
     PercentageDiscount(
         percent=Decimal("10"),
-        applies_to=MinimumSubtotal(Money(amount=Decimal("100"), currency="USD")),
+        applies_to=HasMinimumSubtotal(Money(amount=Decimal("100"), currency="USD")),
     ),
 )

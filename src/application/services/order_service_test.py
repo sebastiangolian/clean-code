@@ -10,8 +10,8 @@ from application import (
 )
 from domain.catalog import Product
 from domain.ordering import (
+    HasMinimumSubtotal,
     InvalidOrderStateError,
-    MinimumSubtotal,
     OrderApproved,
     OrderItemNotFoundError,
     OrderStatus,
@@ -168,7 +168,7 @@ def test_submitted_order_keeps_its_price_when_discounts_change(
     products.save(make_product(price="10.00"))
     half_off = PercentageDiscount(
         percent=Decimal("50"),
-        applies_to=MinimumSubtotal(Money(amount=Decimal("0"), currency="USD")),
+        applies_to=HasMinimumSubtotal(Money(amount=Decimal("0"), currency="USD")),
     )
     before = OrderService(
         order_repository, products, InMemoryEventBus(), PricingService([half_off])

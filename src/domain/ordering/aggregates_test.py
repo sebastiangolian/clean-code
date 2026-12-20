@@ -5,8 +5,8 @@ from typing import Any, cast
 import pytest
 
 from domain.ordering import (
+    HasMinimumSubtotal,
     InvalidOrderStateError,
-    MinimumSubtotal,
     Order,
     OrderCancelled,
     OrderItemNotFoundError,
@@ -252,7 +252,11 @@ def test_submitted_order_keeps_agreed_price_and_event_carries_its_total(
     draft: Order,
 ) -> None:
     pricing = PricingService(
-        [PercentageDiscount(percent=Decimal("20"), applies_to=MinimumSubtotal(USD_0))]
+        [
+            PercentageDiscount(
+                percent=Decimal("20"), applies_to=HasMinimumSubtotal(USD_0)
+            )
+        ]
     )
 
     draft.submit(pricing)

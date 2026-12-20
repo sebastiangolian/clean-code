@@ -119,9 +119,9 @@ avoids a circular import because the service itself uses `Order`.
 
 `PercentageDiscount(percent, applies_to)` decides when it applies through a
 specification. `Specification[T]` (`domain/shared/specifications.py`) combines with
-`&`, `|`, and `~`; `ordering` provides `MinimumSubtotal` and
-`ContainsManufacturer`, for example
-`MinimumSubtotal(usd_100) & ~ContainsManufacturer("acme")`. Percentages are
+`&`, `|`, and `~`; `ordering` provides `HasMinimumSubtotal` and
+`ContainsProductsOf`, for example
+`HasMinimumSubtotal(usd_100) & ~ContainsProductsOf("acme")`. Percentages are
 rounded half up to cents. A new kind of discount is a new `DiscountRule`, with no
 change to `PricingService`.
 

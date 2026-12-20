@@ -5,8 +5,8 @@ import pytest
 
 from domain.ordering import (
     DEFAULT_DISCOUNTS,
-    ContainsManufacturer,
-    MinimumSubtotal,
+    ContainsProductsOf,
+    HasMinimumSubtotal,
     Order,
     PercentageDiscount,
     ProductSnapshot,
@@ -22,7 +22,7 @@ def test_discount_is_a_percentage_of_the_subtotal(
     make_snapshot: SnapshotFactory, make_order: OrderFactory, usd: MoneyFactory
 ) -> None:
     rule = PercentageDiscount(
-        percent=Decimal("15"), applies_to=MinimumSubtotal(usd("0"))
+        percent=Decimal("15"), applies_to=HasMinimumSubtotal(usd("0"))
     )
 
     assert rule.discount_for(make_order(make_snapshot(price="20.00"))) == usd("3.00")
@@ -30,7 +30,7 @@ def test_discount_is_a_percentage_of_the_subtotal(
 
 def test_empty_order_gets_no_discount(usd: MoneyFactory) -> None:
     rule = PercentageDiscount(
-        percent=Decimal("15"), applies_to=MinimumSubtotal(usd("0"))
+        percent=Decimal("15"), applies_to=HasMinimumSubtotal(usd("0"))
     )
 
     assert rule.discount_for(Order("order-1")) is None
@@ -41,7 +41,7 @@ def test_discount_rule_combines_specifications(
 ) -> None:
     rule = PercentageDiscount(
         percent=Decimal("50"),
-        applies_to=MinimumSubtotal(usd("10")) & ~ContainsManufacturer("acme"),
+        applies_to=HasMinimumSubtotal(usd("10")) & ~ContainsProductsOf("acme"),
     )
     acme_order = make_order(make_snapshot(price="20.00"))
 
@@ -52,7 +52,7 @@ def test_discount_rule_combines_specifications(
 def test_discount_percent_must_be_within_range(usd: MoneyFactory, percent: str) -> None:
     with pytest.raises(BusinessRuleError, match="between 0 and 100"):
         PercentageDiscount(
-            percent=Decimal(percent), applies_to=MinimumSubtotal(usd("0"))
+            percent=Decimal(percent), applies_to=HasMinimumSubtotal(usd("0"))
         )
 
 

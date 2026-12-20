@@ -2,10 +2,11 @@ from dataclasses import dataclass
 
 from domain.ordering.aggregates import Order
 from domain.shared import Money, Specification
+from domain.shared.validation import require_text
 
 
 @dataclass(frozen=True, slots=True)
-class MinimumSubtotal(Specification[Order]):
+class HasMinimumSubtotal(Specification[Order]):
     threshold: Money
 
     def is_satisfied_by(self, candidate: Order) -> bool:
@@ -18,8 +19,11 @@ class MinimumSubtotal(Specification[Order]):
 
 
 @dataclass(frozen=True, slots=True)
-class ContainsManufacturer(Specification[Order]):
+class ContainsProductsOf(Specification[Order]):
     manufacturer_id: str
+
+    def __post_init__(self) -> None:
+        require_text(self.manufacturer_id, "manufacturer id")
 
     def is_satisfied_by(self, candidate: Order) -> bool:
         return any(

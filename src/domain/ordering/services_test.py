@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from domain.ordering import (
-    MinimumSubtotal,
+    HasMinimumSubtotal,
     Order,
     PercentageDiscount,
     PriceBreakdown,
@@ -43,7 +43,7 @@ def test_discount_applies_only_when_specification_is_met(
     expected_discount: str,
 ) -> None:
     ten_percent = PercentageDiscount(
-        percent=Decimal("10"), applies_to=MinimumSubtotal(usd("100"))
+        percent=Decimal("10"), applies_to=HasMinimumSubtotal(usd("100"))
     )
 
     price = PricingService([ten_percent]).price(
@@ -56,7 +56,7 @@ def test_discount_applies_only_when_specification_is_met(
 def test_discounts_add_up_but_never_exceed_subtotal(
     make_snapshot: SnapshotFactory, make_order: OrderFactory, usd: MoneyFactory
 ) -> None:
-    everything = MinimumSubtotal(usd("0"))
+    everything = HasMinimumSubtotal(usd("0"))
     pricing = PricingService(
         [
             PercentageDiscount(percent=Decimal("60"), applies_to=everything),

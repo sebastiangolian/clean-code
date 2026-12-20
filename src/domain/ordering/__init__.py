@@ -8,7 +8,7 @@ from domain.ordering.policies import (
 )
 from domain.ordering.repositories import OrderRepository
 from domain.ordering.services import OrderPricing, PricingService
-from domain.ordering.specifications import ContainsManufacturer, MinimumSubtotal
+from domain.ordering.specifications import ContainsProductsOf, HasMinimumSubtotal
 from domain.ordering.value_objects import (
     OrderItem,
     OrderStatus,
@@ -18,10 +18,10 @@ from domain.ordering.value_objects import (
 
 __all__ = [
     "DEFAULT_DISCOUNTS",
-    "ContainsManufacturer",
+    "ContainsProductsOf",
     "DiscountRule",
     "InvalidOrderStateError",
-    "MinimumSubtotal",
+    "HasMinimumSubtotal",
     "Order",
     "OrderApproved",
     "OrderCancelled",
