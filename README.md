@@ -79,13 +79,33 @@ DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
 Only drafts can be edited or submitted, and an empty order cannot be submitted.
 Allowed transitions are declared in one table in `domain/ordering/order.py`, so
 a new status changes that table rather than several methods. Each transition
-records a domain event (`OrderSubmitted` with the total, `OrderApproved`,
+records a domain event (`OrderSubmitted` with the discounted total, `OrderApproved`,
 `OrderCancelled`); `OrderService` publishes them through `EventPublisher` after
 the order is saved, and a rejected change publishes nothing.
 Domain errors derive from `DomainError`: invalid transitions raise
 `InvalidOrderStateError`, and broken rules such as mixed currencies raise
 `BusinessRuleError`. `Order.restore()` rebuilds a stored order and checks the same
 rules.
+
+### Pricing: a domain service and specifications
+
+Discounts belong neither to `Order` nor to `Money`, so they live in a domain
+service, `PricingService` (`domain/ordering/pricing.py`). It returns a
+`PriceBreakdown` (subtotal, discount, total) from a list of `DiscountRule`s; the
+sum of discounts never exceeds the subtotal. `Order.submit(pricing)` takes the
+service as an argument, so the submitted event carries the price after discounts.
+`Order` depends only on the small `OrderPricing` protocol, not on the service.
+
+`PercentageDiscount(percent, applies_to)` decides when it applies through a
+specification. `Specification[T]` (`domain/shared/specification.py`) combines with
+`&`, `|`, and `~`; `ordering` provides `MinimumSubtotal` and
+`ContainsManufacturer`, for example
+`MinimumSubtotal(usd_100) & ~ContainsManufacturer("acme")`. Percentages are
+rounded half up to cents. A new kind of discount is a new `DiscountRule`, with no
+change to `PricingService`.
+
+`create_app()` takes the discount rules; by default orders from 100 USD get 10%
+off.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
@@ -112,6 +132,7 @@ hold however the domain is called.
 | `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
 | `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
 
+Order responses contain `subtotal`, `discount`, and `total` (after discount).
 Amounts are sent and returned as decimal strings such as `"12.50"`. Application
 and domain errors are returned as `{"detail": "<message>"}`; an invalid request
 body returns FastAPI's standard 422 response, where `detail` is a list of field

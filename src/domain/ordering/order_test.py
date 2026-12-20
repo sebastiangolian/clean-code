@@ -6,16 +6,25 @@ import pytest
 
 from domain.ordering import (
     InvalidOrderStateError,
+    MinimumSubtotal,
     Order,
     OrderCancelled,
     OrderItemNotFoundError,
     OrderStatus,
     OrderSubmitted,
+    PercentageDiscount,
+    PricingService,
     ProductSnapshot,
 )
 from domain.shared import BusinessRuleError, Money
 
 SnapshotFactory = Callable[..., ProductSnapshot]
+NO_DISCOUNTS = PricingService()
+USD_0 = Money(amount=Decimal("0"), currency="USD")
+
+
+def submit(order: Order) -> None:
+    order.submit(NO_DISCOUNTS)
 
 
 @pytest.fixture
@@ -98,14 +107,14 @@ def test_remove_missing_item_is_rejected(draft: Order) -> None:
 
 def test_order_can_be_submitted_and_approved(draft: Order) -> None:
     statuses = []
-    for transition in (Order.submit, Order.approve):
+    for transition in (submit, Order.approve):
         transition(draft)
         statuses.append(draft.status)
 
     assert statuses == [OrderStatus.SUBMITTED, OrderStatus.APPROVED]
 
 
-@pytest.mark.parametrize("prepare", [lambda order: None, Order.submit])
+@pytest.mark.parametrize("prepare", [lambda order: None, submit])
 def test_draft_and_submitted_orders_can_be_cancelled(
     draft: Order, prepare: Callable[[Order], object]
 ) -> None:
@@ -118,15 +127,15 @@ def test_draft_and_submitted_orders_can_be_cancelled(
 
 def test_empty_order_cannot_be_submitted() -> None:
     with pytest.raises(InvalidOrderStateError, match="empty"):
-        Order("order-1").submit()
+        Order("order-1").submit(NO_DISCOUNTS)
 
 
 @pytest.mark.parametrize(
     ("steps", "transition"),
     [
         ([], Order.approve),
-        ([Order.submit], Order.submit),
-        ([Order.submit, Order.approve], Order.cancel),
+        ([submit], submit),
+        ([submit, Order.approve], Order.cancel),
         ([Order.cancel], Order.cancel),
     ],
 )
@@ -145,7 +154,7 @@ def test_transition_not_allowed_in_current_state(
 def test_submitted_order_cannot_be_edited(
     draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
-    draft.submit()
+    draft.submit(NO_DISCOUNTS)
 
     with pytest.raises(InvalidOrderStateError):
         draft.add_item(make_snapshot())
@@ -181,7 +190,7 @@ def test_transition_error_names_both_statuses(draft: Order) -> None:
 
 
 def test_lifecycle_changes_record_events(draft: Order) -> None:
-    draft.submit()
+    draft.submit(NO_DISCOUNTS)
     draft.cancel()
 
     assert draft.pull_events() == (
@@ -197,3 +206,17 @@ def test_restored_order_has_no_events(draft: Order) -> None:
     order = Order.restore("order-1", OrderStatus.SUBMITTED, draft.items)
 
     assert order.pull_events() == ()
+
+
+def test_submitted_event_carries_discounted_total(draft: Order) -> None:
+    pricing = PricingService(
+        [PercentageDiscount(percent=Decimal("20"), applies_to=MinimumSubtotal(USD_0))]
+    )
+
+    draft.submit(pricing)
+
+    assert draft.pull_events() == (
+        OrderSubmitted(
+            order_id="order-1", total=Money(amount=Decimal("2.00"), currency="USD")
+        ),
+    )

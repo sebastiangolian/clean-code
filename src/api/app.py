@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Iterable
+from decimal import Decimal
 
 from fastapi import FastAPI
 
@@ -7,8 +9,14 @@ from api.orders.router import create_order_router
 from api.products.router import create_product_router
 from application import EventPublisher, OrderService, ProductService
 from domain.catalog import ProductRepository
-from domain.ordering import OrderRepository
-from domain.shared import DomainEvent
+from domain.ordering import (
+    DiscountRule,
+    MinimumSubtotal,
+    OrderRepository,
+    PercentageDiscount,
+    PricingService,
+)
+from domain.shared import DomainEvent, Money
 from infrastructure import (
     InMemoryEventBus,
     InMemoryOrderRepository,
@@ -17,11 +25,19 @@ from infrastructure import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_DISCOUNTS = (
+    PercentageDiscount(
+        percent=Decimal("10"),
+        applies_to=MinimumSubtotal(Money(amount=Decimal("100"), currency="USD")),
+    ),
+)
+
 
 def create_app(
     products: ProductRepository | None = None,
     orders: OrderRepository | None = None,
     events: EventPublisher | None = None,
+    discounts: Iterable[DiscountRule] = DEFAULT_DISCOUNTS,
 ) -> FastAPI:
     if products is None:
         products = InMemoryProductRepository()
@@ -30,7 +46,7 @@ def create_app(
     if events is None:
         events = _logging_event_bus()
     product_service = ProductService(products)
-    order_service = OrderService(orders, products, events)
+    order_service = OrderService(orders, products, events, PricingService(discounts))
 
     app = FastAPI(title="clean-code")
     app.include_router(create_product_router(product_service))

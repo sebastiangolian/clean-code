@@ -1,9 +1,11 @@
 from collections.abc import Iterable
+from typing import Protocol
 
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
 from domain.ordering.events import OrderApproved, OrderCancelled, OrderSubmitted
 from domain.ordering.order_item import OrderItem
 from domain.ordering.order_status import OrderStatus
+from domain.ordering.price_breakdown import PriceBreakdown
 from domain.ordering.product_snapshot import ProductSnapshot
 from domain.shared import BusinessRuleError, DomainEvent, Entity, Money
 from domain.shared.validation import require_text
@@ -14,6 +16,10 @@ _ALLOWED_TRANSITIONS = {
     OrderStatus.APPROVED: frozenset({OrderStatus.SUBMITTED}),
     OrderStatus.CANCELLED: frozenset({OrderStatus.DRAFT, OrderStatus.SUBMITTED}),
 }
+
+
+class OrderPricing(Protocol):
+    def price(self, order: Order) -> PriceBreakdown | None: ...
 
 
 class Order(Entity):
@@ -70,13 +76,13 @@ class Order(Entity):
             )
         del self._items[index]
 
-    def submit(self) -> None:
+    def submit(self, pricing: OrderPricing) -> None:
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
-        total = self.total
-        if total is None:
+        price = pricing.price(self)
+        if price is None:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         self._status = OrderStatus.SUBMITTED
-        self._events.append(OrderSubmitted(order_id=self._id, total=total))
+        self._events.append(OrderSubmitted(order_id=self._id, total=price.total))
 
     def approve(self) -> None:
         self._ensure_transition_allowed(OrderStatus.APPROVED)

@@ -30,6 +30,8 @@ def test_create_order_returns_empty_draft(client: TestClient) -> None:
         "order_id": "order-2",
         "status": "draft",
         "currency": None,
+        "subtotal": "0",
+        "discount": "0",
         "total": "0",
         "items": [],
     }
@@ -201,3 +203,20 @@ def test_order_events_are_logged(
         client.post("/orders/order-1/submit")
 
     assert "OrderSubmitted" in caplog.text
+
+
+def test_order_from_100_usd_gets_default_discount(
+    client: TestClient, product_payload: Callable[..., dict[str, object]]
+) -> None:
+    client.post("/products", json=product_payload("premium", price="50.00"))
+
+    response = client.post(
+        "/orders", json={"items": [item_payload("premium", quantity=2)]}
+    )
+
+    body = response.json()
+    assert (body["subtotal"], body["discount"], body["total"]) == (
+        "100.00",
+        "10.00",
+        "90.00",
+    )

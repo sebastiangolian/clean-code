@@ -15,6 +15,7 @@ from domain.ordering import (
     OrderItemNotFoundError,
     OrderStatus,
     OrderSubmitted,
+    PricingService,
     ProductSnapshot,
 )
 from domain.shared import DomainEvent, Money
@@ -40,7 +41,7 @@ def service(
     products.save(make_product())
     bus = InMemoryEventBus()
     bus.subscribe(DomainEvent, published.append)
-    service = OrderService(order_repository, products, bus)
+    service = OrderService(order_repository, products, bus, PricingService())
     service.create()
     return service
 

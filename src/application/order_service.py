@@ -4,7 +4,13 @@ from typing import NamedTuple
 from application.errors import NotFoundError
 from application.events import EventPublisher
 from domain.catalog import ProductRepository
-from domain.ordering import Order, OrderRepository, ProductSnapshot
+from domain.ordering import (
+    Order,
+    OrderRepository,
+    PriceBreakdown,
+    PricingService,
+    ProductSnapshot,
+)
 
 
 class RequestedItem(NamedTuple):
@@ -18,10 +24,12 @@ class OrderService:
         orders: OrderRepository,
         products: ProductRepository,
         events: EventPublisher,
+        pricing: PricingService,
     ) -> None:
         self._orders = orders
         self._products = products
         self._events = events
+        self._pricing = pricing
 
     def create(self, items: Iterable[RequestedItem] = ()) -> Order:
         order = Order(self._orders.next_id())
@@ -45,8 +53,11 @@ class OrderService:
     def remove_item(self, order_id: str, product_id: str) -> Order:
         return self._change(order_id, lambda order: order.remove_item(product_id))
 
+    def price(self, order: Order) -> PriceBreakdown | None:
+        return self._pricing.price(order)
+
     def submit(self, order_id: str) -> Order:
-        return self._change(order_id, Order.submit)
+        return self._change(order_id, lambda order: order.submit(self._pricing))
 
     def approve(self, order_id: str) -> Order:
         return self._change(order_id, Order.approve)
