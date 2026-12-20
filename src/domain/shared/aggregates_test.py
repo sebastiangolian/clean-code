@@ -1,14 +1,14 @@
-from dataclasses import dataclass
+from attrs import frozen
 
 from domain.shared import AggregateRoot, DomainEvent
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class Renamed(DomainEvent):
     name: str
 
 
-@dataclass(frozen=True, eq=False, slots=True)
+@frozen(eq=False)
 class Thing(AggregateRoot):
     id: str
     name: str

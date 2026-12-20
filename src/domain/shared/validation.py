@@ -1,5 +1,8 @@
 import re
+from collections.abc import Callable
 from decimal import Decimal
+
+from attrs import Attribute
 
 from domain.shared.errors import BusinessRuleError
 
@@ -32,6 +35,29 @@ def require_currency_code(value: str) -> None:
         raise BusinessRuleError(
             f"currency must be three uppercase letters, got {value!r}"
         )
+
+
+def non_empty_text(name: str) -> Callable[[object, Attribute[str], str], None]:
+    def validate(_instance: object, _attribute: Attribute[str], value: str) -> None:
+        require_text(value, name)
+
+    return validate
+
+
+def positive_quantity(
+    _instance: object, _attribute: Attribute[int], value: int
+) -> None:
+    require_positive_quantity(value)
+
+
+def money_amount(
+    _instance: object, _attribute: Attribute[Decimal], value: Decimal
+) -> None:
+    require_amount(value)
+
+
+def currency_code(_instance: object, _attribute: Attribute[str], value: str) -> None:
+    require_currency_code(value)
 
 
 def _decimal_places(value: Decimal) -> int:

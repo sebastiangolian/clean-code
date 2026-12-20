@@ -1,9 +1,9 @@
 from collections.abc import Callable
-from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from attrs import evolve
 
 from domain.ordering import OrderItem, PriceBreakdown, ProductSnapshot
 from domain.shared import BusinessRuleError, Money
@@ -34,7 +34,7 @@ def test_product_snapshot_rejects_invalid_text(
     make_snapshot: SnapshotFactory, changes: dict[str, Any]
 ) -> None:
     with pytest.raises(BusinessRuleError):
-        replace(make_snapshot(), **changes)
+        evolve(make_snapshot(), **changes)
 
 
 def test_price_breakdown_total_is_subtotal_minus_discount(usd: MoneyFactory) -> None:

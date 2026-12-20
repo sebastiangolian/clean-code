@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from attrs import frozen
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class DomainEvent:
     pass

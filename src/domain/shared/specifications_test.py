@@ -1,11 +1,10 @@
-from dataclasses import dataclass
-
 import pytest
+from attrs import frozen
 
 from domain.shared import Specification
 
 
-@dataclass(frozen=True)
+@frozen
 class AtLeast(Specification[int]):
     minimum: int
 
@@ -13,7 +12,7 @@ class AtLeast(Specification[int]):
         return candidate >= self.minimum
 
 
-@dataclass(frozen=True)
+@frozen
 class Even(Specification[int]):
     def is_satisfied_by(self, candidate: int) -> bool:
         return candidate % 2 == 0

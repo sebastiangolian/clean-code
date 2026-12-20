@@ -1,8 +1,9 @@
 from collections.abc import Callable
-from dataclasses import FrozenInstanceError, replace
 from typing import Any, cast
 
 import pytest
+from attrs import evolve
+from attrs.exceptions import FrozenInstanceError
 
 from domain.catalog import Product
 from domain.shared import BusinessRuleError
@@ -18,7 +19,7 @@ def test_product_rejects_invalid_text(
     make_product: ProductFactory, changes: dict[str, Any]
 ) -> None:
     with pytest.raises(BusinessRuleError):
-        replace(make_product(), **changes)
+        evolve(make_product(), **changes)
 
 
 def test_product_is_immutable(make_product: ProductFactory) -> None:

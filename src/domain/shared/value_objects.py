@@ -1,20 +1,17 @@
-from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from attrs import field, frozen
+
 from domain.shared.errors import BusinessRuleError
-from domain.shared.validation import require_amount, require_currency_code
+from domain.shared.validation import currency_code, money_amount
 
 _CENT = Decimal("0.01")
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class Money:
-    amount: Decimal
-    currency: str
-
-    def __post_init__(self) -> None:
-        require_amount(self.amount)
-        require_currency_code(self.currency)
+    amount: Decimal = field(validator=money_amount)
+    currency: str = field(validator=currency_code)
 
     @classmethod
     def zero(cls, currency: str) -> Money:

@@ -13,6 +13,7 @@ authors = [
     { name = "Sebastian Golian" },
 ]
 dependencies = [
+    "attrs>=26.1",
     "fastapi>=0.168",
     "pydantic>=2.14,<3",
     "uvicorn>=0.58",

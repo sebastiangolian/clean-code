@@ -1,12 +1,12 @@
-from dataclasses import dataclass
 from typing import Any, cast
 
 import pytest
+from attrs import frozen
 
 from domain.shared import Entity
 
 
-@dataclass(frozen=True, eq=False)
+@frozen(eq=False)
 class Thing(Entity):
     thing_id: str
     name: str = ""
@@ -15,7 +15,7 @@ class Thing(Entity):
         return self.thing_id
 
 
-@dataclass(frozen=True, eq=False)
+@frozen(eq=False)
 class OtherThing(Entity):
     thing_id: str
 

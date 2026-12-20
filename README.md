@@ -51,7 +51,7 @@ saga).
 | `api` | One package per feature (`products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
 | `application` | `services/` with the `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's status, items, and agreed price; a product's stock on hand and reservations) and rebuilt with `Order.restore()` and `StockItem.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Value objects, events, specifications, and `Product` are frozen [attrs](https://www.attrs.org) classes; attrs is the only third-party library in the domain, and no web framework is allowed there. |
 
 `create_app()` wires services to repositories and accepts other implementations of
 each, so storage can change without touching controllers or services. It logs every
@@ -68,7 +68,7 @@ leak into orders and the contexts can later become separate services.
 - `Product`, `Order`, and `StockItem` are aggregate roots: they inherit `AggregateRoot`, an
   `Entity` that also records domain events (`_record_event()`, `pull_events()`).
   `AggregateRoot.__new__()` gives every new instance its own empty list of events,
-  so aggregates, plain classes and frozen dataclasses alike, need no extra call.
+  so aggregates, plain classes and frozen attrs classes alike, need no extra call.
   `Entity` makes two instances equal when they have the same type and ID
   (`_identity()`); recorded events never affect equality. `Product` is immutable.
 - Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
@@ -199,8 +199,12 @@ from the catalog.
 
 Validation is split by responsibility. Pydantic in the API parses and normalizes
 input: it strips whitespace, uppercases currencies, and rejects floats or unknown
-fields. Domain objects are frozen dataclasses that check their invariants in
-`__post_init__` and raise `BusinessRuleError`; they expect normalized values and
+fields. Domain objects are frozen attrs classes. Each field declares its own check,
+for example `quantity: int = field(validator=positive_quantity)`; the validators in
+`domain/shared/validation.py` wrap the `require_*` helpers, so a broken rule still
+raises `BusinessRuleError` with a readable message and the API answers 422. A rule
+that spans several fields, such as a discount no larger than the subtotal in
+`PriceBreakdown`, goes in `__attrs_post_init__`. Domain objects expect normalized values and
 never transform them. Rules such as one currency per order stay in `Order`, so they
 hold however the domain is called.
 

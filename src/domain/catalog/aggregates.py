@@ -1,20 +1,16 @@
-from dataclasses import dataclass
+from attrs import field, frozen
 
 from domain.catalog.value_objects import Manufacturer
 from domain.shared import AggregateRoot, Money
-from domain.shared.validation import require_text
+from domain.shared.validation import non_empty_text
 
 
-@dataclass(frozen=True, eq=False, slots=True)
+@frozen(eq=False)
 class Product(AggregateRoot):
-    id: str
-    name: str
+    id: str = field(validator=non_empty_text("product id"))
+    name: str = field(validator=non_empty_text("product name"))
     manufacturer: Manufacturer
     unit_price: Money
-
-    def __post_init__(self) -> None:
-        require_text(self.id, "product id")
-        require_text(self.name, "product name")
 
     def _identity(self) -> object:
         return self.id

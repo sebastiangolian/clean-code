@@ -1,6 +1,7 @@
-from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
+
+from attrs import Attribute, field, frozen
 
 from domain.ordering.aggregates import Order
 from domain.ordering.specifications import HasMinimumSubtotal
@@ -11,16 +12,19 @@ class DiscountRule(Protocol):
     def discount_for(self, order: Order) -> Money | None: ...
 
 
-@dataclass(frozen=True, slots=True)
-class PercentageDiscount(DiscountRule):
-    percent: Decimal
-    applies_to: Specification[Order]
+def _percent_in_range(
+    _instance: object, _attribute: Attribute[Decimal], percent: Decimal
+) -> None:
+    if not Decimal("0") < percent <= Decimal("100"):
+        raise BusinessRuleError(
+            f"a discount must be between 0 and 100 percent, got {percent}"
+        )
 
-    def __post_init__(self) -> None:
-        if not Decimal("0") < self.percent <= Decimal("100"):
-            raise BusinessRuleError(
-                f"a discount must be between 0 and 100 percent, got {self.percent}"
-            )
+
+@frozen
+class PercentageDiscount(DiscountRule):
+    percent: Decimal = field(validator=_percent_in_range)
+    applies_to: Specification[Order]
 
     def discount_for(self, order: Order) -> Money | None:
         subtotal = order.subtotal

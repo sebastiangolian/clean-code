@@ -1,19 +1,19 @@
-from dataclasses import dataclass
+from attrs import frozen
 
 from domain.shared import DomainEvent, Money
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class OrderSubmitted(DomainEvent):
     order_id: str
     total: Money
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class OrderApproved(DomainEvent):
     order_id: str
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class OrderCancelled(DomainEvent):
     order_id: str

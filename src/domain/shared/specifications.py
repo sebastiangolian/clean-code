@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+
+from attrs import frozen
 
 
 class Specification[T](ABC):
@@ -18,7 +19,7 @@ class Specification[T](ABC):
         return _Not(self)
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class _AllOf[T](Specification[T]):
     left: Specification[T]
     right: Specification[T]
@@ -29,7 +30,7 @@ class _AllOf[T](Specification[T]):
         )
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class _AnyOf[T](Specification[T]):
     left: Specification[T]
     right: Specification[T]
@@ -40,7 +41,7 @@ class _AnyOf[T](Specification[T]):
         )
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class _Not[T](Specification[T]):
     spec: Specification[T]
 
