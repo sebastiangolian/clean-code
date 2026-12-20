@@ -4,7 +4,7 @@ PORT   ?= 8000
 PY     := $(VENV)/bin/python
 SRC    := src
 
-.PHONY: help setup run test lint format typecheck check clean
+.PHONY: help setup run test e2e lint format typecheck check clean
 
 help: ## Show available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -21,6 +21,9 @@ run: setup ## Start the API with auto-reload (PORT, default 8000)
 
 test: setup ## Run the colocated unit tests
 	$(PY) -m pytest -q $(SRC)
+
+e2e: setup ## Run the end-to-end order scenario through the HTTP API
+	$(PY) -m pytest -v $(SRC)/e2e
 
 lint: setup ## Check style and common bugs
 	$(VENV)/bin/ruff check $(SRC)
