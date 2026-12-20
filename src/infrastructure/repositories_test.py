@@ -1,8 +1,13 @@
 from collections.abc import Callable
 
 from domain.catalog import Product
+from domain.inventory import StockItem
 from domain.ordering import Order, OrderStatus, PricingService, ProductSnapshot
-from infrastructure import InMemoryOrderRepository, InMemoryProductRepository
+from infrastructure import (
+    InMemoryOrderRepository,
+    InMemoryProductRepository,
+    InMemoryStockRepository,
+)
 
 
 def test_product_repository_returns_saved_product(
@@ -57,3 +62,20 @@ def test_order_repository_ignores_changes_that_were_not_saved() -> None:
     stored = repository.get("order-1")
     assert stored is not None
     assert stored.status is OrderStatus.DRAFT
+
+
+def test_stock_repository_returns_saved_state_and_ignores_unsaved_changes() -> None:
+    repository = InMemoryStockRepository()
+    stock_item = StockItem("widget")
+    stock_item.restock(10)
+    stock_item.reserve("order-1", 4)
+    repository.save(stock_item)
+
+    loaded = repository.get("widget")
+    assert loaded is not None
+    loaded.release("order-1")
+
+    stored = repository.get("widget")
+    assert stored is not None
+    assert (stored.on_hand, dict(stored.reservations)) == (10, {"order-1": 4})
+    assert repository.get("missing") is None

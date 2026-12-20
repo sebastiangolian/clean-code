@@ -18,6 +18,7 @@ def client(
 ) -> TestClient:
     for product_id, currency in [("widget", "USD"), ("gadget", "USD"), ("euro", "EUR")]:
         client.post("/products", json=product_payload(product_id, currency=currency))
+        client.post(f"/inventory/{product_id}/restock", json={"quantity": 10})
     client.post("/orders", json={})
     return client
 
@@ -138,6 +139,38 @@ def test_order_lifecycle(client: TestClient) -> None:
 
     assert client.post("/orders/order-1/submit").json()["status"] == "submitted"
     assert client.post("/orders/order-1/approve").json()["status"] == "approved"
+
+
+def test_submitted_order_reserves_stock(client: TestClient) -> None:
+    client.post("/orders/order-1/items", json=item_payload(quantity=3))
+
+    client.post("/orders/order-1/submit")
+
+    assert client.get("/inventory/widget").json() == {
+        "product_id": "widget",
+        "on_hand": 10,
+        "reserved": 3,
+        "available": 7,
+    }
+
+
+def test_order_without_enough_stock_is_cancelled(client: TestClient) -> None:
+    client.post("/orders/order-1/items", json=item_payload(quantity=11))
+
+    response = client.post("/orders/order-1/submit")
+
+    assert response.json()["status"] == "submitted"
+    assert client.get("/orders/order-1").json()["status"] == "cancelled"
+    assert client.get("/inventory/widget").json()["reserved"] == 0
+
+
+def test_cancelling_submitted_order_releases_stock(client: TestClient) -> None:
+    client.post("/orders/order-1/items", json=item_payload(quantity=3))
+    client.post("/orders/order-1/submit")
+
+    client.post("/orders/order-1/cancel")
+
+    assert client.get("/inventory/widget").json()["available"] == 10
 
 
 def test_cancel_order(client: TestClient) -> None:

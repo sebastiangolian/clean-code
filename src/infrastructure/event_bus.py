@@ -1,11 +1,11 @@
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from application import EventPublisher
+from application import EventPublisher, EventSubscriber
 from domain.shared import DomainEvent
 
 
-class InMemoryEventBus(EventPublisher):
+class InMemoryEventBus(EventPublisher, EventSubscriber):
     def __init__(self) -> None:
         self._handlers: list[tuple[type[DomainEvent], Callable[[Any], None]]] = []
 

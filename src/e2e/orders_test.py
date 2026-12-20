@@ -14,6 +14,10 @@ def test_order_goes_from_draft_with_discount_to_approval(
     api.post("/products", json=product_payload("widget", price="40"))
     api.post("/products", json=product_payload("gadget", price="25"))
 
+    # Put products in stock
+    api.post("/inventory/widget/restock", json={"quantity": 5})
+    api.post("/inventory/gadget/restock", json={"quantity": 5})
+
     # Create an order below the discount threshold
     order = api.post(
         "/orders", json={"items": [{"product_id": "widget", "quantity": 2}]}
@@ -37,6 +41,14 @@ def test_order_goes_from_draft_with_discount_to_approval(
     # Submit the order
     order = api.post(f"/orders/{order_id}/submit").json()
     assert order["status"] == "submitted"
+
+    # Check that the ordered products are reserved
+    assert api.get("/inventory/widget").json() == {
+        "product_id": "widget",
+        "on_hand": 5,
+        "reserved": 2,
+        "available": 3,
+    }
 
     # Try to change the submitted order
     with pytest.raises(HTTPStatusError) as error:
@@ -79,3 +91,32 @@ def test_order_goes_from_draft_with_discount_to_approval(
             },
         ],
     }
+
+
+def test_order_without_enough_stock_is_cancelled_without_reservations(
+    api: TestClient, product_payload: PayloadFactory
+) -> None:
+    # Add products to the catalog and put only one widget in stock
+    api.post("/products", json=product_payload("widget", price="40"))
+    api.post("/products", json=product_payload("gadget", price="25"))
+    api.post("/inventory/widget/restock", json={"quantity": 1})
+    api.post("/inventory/gadget/restock", json={"quantity": 5})
+
+    # Order more widgets than are in stock
+    order = api.post(
+        "/orders",
+        json={
+            "items": [
+                {"product_id": "gadget", "quantity": 1},
+                {"product_id": "widget", "quantity": 2},
+            ]
+        },
+    ).json()
+    api.post(f"/orders/{order['order_id']}/submit")
+
+    # Check that the order was cancelled
+    assert api.get(f"/orders/{order['order_id']}").json()["status"] == "cancelled"
+
+    # Check that no stock stayed reserved
+    assert api.get("/inventory/gadget").json()["reserved"] == 0
+    assert api.get("/inventory/widget").json()["reserved"] == 0

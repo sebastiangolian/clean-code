@@ -2,6 +2,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from domain.catalog import Product, ProductRepository
+from domain.inventory import StockItem, StockRepository
 from domain.ordering import (
     Order,
     OrderItem,
@@ -46,3 +47,24 @@ class InMemoryOrderRepository(OrderRepository):
 
     def save(self, order: Order) -> None:
         self._orders[order.id] = _OrderRecord(order.status, order.items, order.price)
+
+
+class _StockRecord(NamedTuple):
+    on_hand: int
+    reservations: dict[str, int]
+
+
+class InMemoryStockRepository(StockRepository):
+    def __init__(self) -> None:
+        self._stock: dict[str, _StockRecord] = {}
+
+    def get(self, product_id: str) -> StockItem | None:
+        record = self._stock.get(product_id)
+        if record is None:
+            return None
+        return StockItem.restore(product_id, record.on_hand, record.reservations)
+
+    def save(self, stock_item: StockItem) -> None:
+        self._stock[stock_item.product_id] = _StockRecord(
+            stock_item.on_hand, dict(stock_item.reservations)
+        )

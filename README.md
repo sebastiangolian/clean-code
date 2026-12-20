@@ -25,33 +25,34 @@ Dependencies point inwards only:
 api ──────────────> application ──> domain
 api ──────────────────────────────> domain (maps domain objects to responses)
 api/app.py ───────> infrastructure ─> domain (implements its repository protocols)
-infrastructure ───> application (implements the EventPublisher port)
+infrastructure ───> application (implements the EventPublisher and EventSubscriber ports)
 ```
 
 `api/app.py` is the composition root: the only production module that imports
 `infrastructure`, to wire concrete repositories and the event bus into the
-services.
+services, and to subscribe the event handlers (logging and the stock reservation
+saga).
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
-| `application` | `ProductService` and `OrderService` use cases, the `RequestedItem` input of `OrderService`, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status, items, and agreed price) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
+| `api` | One package per feature (`products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
+| `application` | `services/` with the `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `NotFoundError`, `AlreadyExistsError`. |
+| `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's status, items, and agreed price; a product's stock on hand and reservations) and rebuilt with `Order.restore()` and `StockItem.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
 
-`create_app()` wires services to repositories and the event publisher and accepts
-other implementations of each, so storage or messaging can change without touching
-controllers or services. By default it logs every domain event.
+`create_app()` wires services to repositories and accepts other implementations of
+each, so storage can change without touching controllers or services. It logs every
+domain event.
 
 ## Domain
 
-The domain is split into two bounded contexts that do not import each other and
+The domain is split into three bounded contexts that do not import each other and
 share only the `shared` kernel. `ordering` has its own `ProductSnapshot` instead
 of the catalog's `Product`; `OrderService` translates a catalog product into a
 snapshot (an anti-corruption layer), so a change in the catalog model does not
-leak into orders and the two contexts can later become separate services.
+leak into orders and the contexts can later become separate services.
 
-- `Product` and `Order` are aggregate roots: they inherit `AggregateRoot`, an
+- `Product`, `Order`, and `StockItem` are aggregate roots: they inherit `AggregateRoot`, an
   `Entity` that also records domain events (`_record_event()`, `pull_events()`).
   `Entity` makes two instances equal when they have the same type and ID
   (`_identity()`); recorded events never affect equality. `Product` is immutable.
@@ -127,6 +128,42 @@ change to `PricingService`.
 `DEFAULT_DISCOUNTS` in `policies.py` gives orders from 100 USD 10% off;
 `create_app()` uses it unless it is given other discount rules.
 
+### Inventory and the stock reservation saga
+
+`inventory` keeps one `StockItem` aggregate per product: stock on hand and the
+quantity reserved for each order; `available` is on hand minus reserved. A
+reservation larger than `available` raises `InsufficientStockError`, and an order
+can reserve a product only once. `InventoryService.reserve()` reserves all of an
+order's products or none: it changes every `StockItem` first and saves them only
+when all reservations succeeded.
+
+Ordering and inventory never call each other. `StockReservationSaga` in the
+application layer reacts to ordering's events and sends commands to both sides:
+
+```text
+OrderSubmitted ──> reserve stock ──┬─ enough stock ──> order stays SUBMITTED
+                                   └─ not enough ───> cancel the order
+OrderCancelled ──> release the order's reserved stock
+```
+
+The saga declares the events it handles in `subscribe_to(events)`, which takes the
+`EventSubscriber` port, so the application layer does not depend on a concrete event
+bus. `create_app()` reads as three steps: `_create_services()`,
+`_subscribe_event_handlers()`, which lists the sagas and subscribes each of them,
+and `_create_http_app()`. A new saga is a new class in `application/sagas/` plus one entry
+in that list.
+
+Cancelling the order is the saga's compensation: there is no transaction across
+both contexts, so a failed step is undone by another command. The saga translates
+order items into inventory's own `StockRequest`s, the same way `OrderService`
+translates catalog products into snapshots.
+
+The event bus is in-memory and synchronous, so the saga runs inside the request that
+submitted the order. The response of `submit` still shows `submitted`, the state
+the order had when the event was published; a later `GET` shows the outcome. With a
+real message broker the saga would run asynchronously, and clients would read the
+outcome the same way.
+
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
 clients can send only the fields a request declares. Order items are requested by
@@ -151,7 +188,9 @@ hold however the domain is called.
 | `GET` | `/orders/{order_id}` | — | order |
 | `POST` | `/orders/{order_id}/items` | `OrderItemRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
 | `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
-| `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state |
+| `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state; submitting reserves stock or cancels the order, cancelling releases it |
+| `GET` | `/inventory/{product_id}` | — | `on_hand`, `reserved`, and `available` stock |
+| `POST` | `/inventory/{product_id}/restock` | `RestockRequest` (`quantity`) | stock after adding the quantity |
 
 Order responses contain `subtotal`, `discount`, and `total` (after discount):
 a draft is priced with the current discount rules, and a submitted order shows its
@@ -164,7 +203,7 @@ errors:
 
 | Status | Cause |
 | --- | --- |
-| `404` | Unknown product or order (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
+| `404` | Unknown product, order, or product without stock (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
 | `409` | Duplicate product ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
 | `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
 
