@@ -25,6 +25,7 @@ Dependencies point inwards only:
 api ──────────────> application ──> domain
 api ──────────────────────────────> domain (maps domain objects to responses)
 api/app.py ───────> infrastructure ─> domain (implements its repository protocols)
+infrastructure ───> application (implements the EventPublisher port)
 ```
 
 `api/app.py` is the composition root: the only production module that imports

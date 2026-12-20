@@ -1,10 +1,10 @@
 from fastapi.testclient import TestClient
 
 from api import create_app
-from domain.catalog import Product
+from domain.catalog import Product, ProductRepository
 
 
-class BrokenProductRepository:
+class BrokenProductRepository(ProductRepository):
     def get(self, product_id: str) -> Product | None:
         raise ValueError("internal detail")
 

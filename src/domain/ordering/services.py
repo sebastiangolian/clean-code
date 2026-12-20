@@ -11,7 +11,7 @@ class OrderPricing(Protocol):
     def price(self, order: Order) -> PriceBreakdown: ...
 
 
-class PricingService:
+class PricingService(OrderPricing):
     def __init__(self, discounts: Iterable[DiscountRule] = ()) -> None:
         self._discounts = tuple(discounts)
 

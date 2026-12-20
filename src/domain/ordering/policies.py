@@ -12,7 +12,7 @@ class DiscountRule(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class PercentageDiscount:
+class PercentageDiscount(DiscountRule):
     percent: Decimal
     applies_to: Specification[Order]
 

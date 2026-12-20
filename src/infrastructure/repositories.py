@@ -1,11 +1,17 @@
 from typing import NamedTuple
 from uuid import uuid4
 
-from domain.catalog import Product
-from domain.ordering import Order, OrderItem, OrderStatus, PriceBreakdown
+from domain.catalog import Product, ProductRepository
+from domain.ordering import (
+    Order,
+    OrderItem,
+    OrderRepository,
+    OrderStatus,
+    PriceBreakdown,
+)
 
 
-class InMemoryProductRepository:
+class InMemoryProductRepository(ProductRepository):
     def __init__(self) -> None:
         self._products: dict[str, Product] = {}
 
@@ -25,7 +31,7 @@ class _OrderRecord(NamedTuple):
     price: PriceBreakdown | None
 
 
-class InMemoryOrderRepository:
+class InMemoryOrderRepository(OrderRepository):
     def __init__(self) -> None:
         self._orders: dict[str, _OrderRecord] = {}
 
