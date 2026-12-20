@@ -1,37 +1,14 @@
 from collections.abc import Iterable
-from dataclasses import dataclass
-from decimal import Decimal
 from typing import Protocol
 
 from domain.ordering.aggregates import Order
+from domain.ordering.policies import DiscountRule
 from domain.ordering.value_objects import PriceBreakdown
-from domain.shared import BusinessRuleError, Money, Specification
+from domain.shared import Money
 
 
 class OrderPricing(Protocol):
     def price(self, order: Order) -> PriceBreakdown | None: ...
-
-
-class DiscountRule(Protocol):
-    def discount_for(self, order: Order) -> Money | None: ...
-
-
-@dataclass(frozen=True, slots=True)
-class PercentageDiscount:
-    percent: Decimal
-    applies_to: Specification[Order]
-
-    def __post_init__(self) -> None:
-        if not Decimal("0") < self.percent <= Decimal("100"):
-            raise BusinessRuleError(
-                f"a discount must be between 0 and 100 percent, got {self.percent}"
-            )
-
-    def discount_for(self, order: Order) -> Money | None:
-        subtotal = order.total
-        if subtotal is None or not self.applies_to.is_satisfied_by(order):
-            return None
-        return subtotal.percentage(self.percent)
 
 
 class PricingService:
@@ -39,7 +16,7 @@ class PricingService:
         self._discounts = tuple(discounts)
 
     def price(self, order: Order) -> PriceBreakdown | None:
-        subtotal = order.total
+        subtotal = order.subtotal
         if subtotal is None:
             return None
         discount = self._total_discount(order, subtotal)

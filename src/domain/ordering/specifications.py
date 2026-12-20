@@ -9,7 +9,7 @@ class MinimumSubtotal(Specification[Order]):
     threshold: Money
 
     def is_satisfied_by(self, candidate: Order) -> bool:
-        subtotal = candidate.total
+        subtotal = candidate.subtotal
         return (
             subtotal is not None
             and subtotal.currency == self.threshold.currency

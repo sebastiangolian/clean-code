@@ -4,7 +4,6 @@ from decimal import Decimal
 import pytest
 
 from domain.ordering import (
-    ContainsManufacturer,
     MinimumSubtotal,
     Order,
     PercentageDiscount,
@@ -12,7 +11,7 @@ from domain.ordering import (
     PricingService,
     ProductSnapshot,
 )
-from domain.shared import BusinessRuleError, Money
+from domain.shared import Money
 
 SnapshotFactory = Callable[..., ProductSnapshot]
 
@@ -76,21 +75,3 @@ def test_discounts_add_up_but_never_exceed_subtotal(
     assert price == PriceBreakdown(
         subtotal=usd("10.00"), discount=usd("10.00"), total=usd("0")
     )
-
-
-def test_discount_rule_combines_specifications(make_snapshot: SnapshotFactory) -> None:
-    rule = PercentageDiscount(
-        percent=Decimal("50"),
-        applies_to=MinimumSubtotal(usd("10")) & ~ContainsManufacturer("acme"),
-    )
-    acme_order = order_with(make_snapshot(price="20.00"), 1)
-
-    assert rule.discount_for(acme_order) is None
-
-
-@pytest.mark.parametrize("percent", ["0", "-5", "100.01"])
-def test_discount_percent_must_be_within_range(percent: str) -> None:
-    with pytest.raises(BusinessRuleError, match="between 0 and 100"):
-        PercentageDiscount(
-            percent=Decimal(percent), applies_to=MinimumSubtotal(usd("0"))
-        )

@@ -29,7 +29,7 @@ infrastructure ───────────────────> domain
 | `api` | One package per feature (`products/`, `orders/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything. No business rules. |
 | `application` | `ProductService` and `OrderService` use cases, the `EventPublisher` port, `NotFoundError`, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders are stored as plain records (status and items) and rebuilt with `Order.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `specifications.py` for the Specification pattern and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
+| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Plain Python only: frozen `dataclasses`, no third-party libraries. |
 
 `create_app()` wires services to repositories and the event publisher and accepts
 other implementations of each, so storage or messaging can change without touching
@@ -46,8 +46,7 @@ leak into orders and the two contexts can later become separate services.
 - `Product` and `Order` are aggregate roots: they inherit `AggregateRoot`, an
   `Entity` that also records domain events (`_record_event()`, `pull_events()`).
   `Entity` makes two instances equal when they have the same type and ID
-  (`_identity()`); recorded events never affect equality.
-- `Product` is an immutable aggregate root.
+  (`_identity()`); recorded events never affect equality. `Product` is immutable.
 - Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
   prefixed names such as `product_id` in its JSON.
 - `Manufacturer` is a value object describing the product; it has no lifecycle
@@ -58,11 +57,10 @@ leak into orders and the two contexts can later become separate services.
   data an order needs (name, manufacturer, unit price) as it was when added.
 - `OrderItem` is an immutable value object: a `ProductSnapshot` and a quantity,
   compared field by field.
-- `Order` is the aggregate root and an entity identified by `id`, which the
-  order repository generates (`next_id()`); clients cannot choose it. It is a
-  plain class: its items and status are private and change
+- `Order` gets its `id` from the order repository (`next_id()`); clients cannot
+  choose it. It is a plain class: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
-  `total` is `Money`, or `None` while the order is empty.
+  `subtotal` (before discounts) is `Money`, or `None` while the order is empty.
 
 Rules enforced by the domain:
 
@@ -95,7 +93,9 @@ rules.
 Discounts belong neither to `Order` nor to `Money`, so they live in a domain
 service, `PricingService` (`domain/ordering/services.py`). It returns a
 `PriceBreakdown` (subtotal, discount, total) from a list of `DiscountRule`s; the
-sum of discounts never exceeds the subtotal. `Order.submit(pricing)` takes the
+sum of discounts never exceeds the subtotal. Discount rules are policies
+(`domain/ordering/policies.py`): interchangeable rule objects that the service
+applies without knowing their kind. `Order.submit(pricing)` takes the
 service as an argument, so the submitted event carries the price after discounts.
 `Order` depends only on the small `OrderPricing` protocol defined next to the
 service in `services.py`; it imports the protocol for type checking only, which

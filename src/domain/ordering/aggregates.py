@@ -56,7 +56,7 @@ class Order(AggregateRoot):
         return self._items[0].product.unit_price.currency if self._items else None
 
     @property
-    def total(self) -> Money | None:
+    def subtotal(self) -> Money | None:
         if not self._items:
             return None
         first, *others = self._items

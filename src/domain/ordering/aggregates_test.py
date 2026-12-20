@@ -41,7 +41,7 @@ def test_new_order_is_empty_draft() -> None:
     assert order.status is OrderStatus.DRAFT
     assert order.items == ()
     assert order.currency is None
-    assert order.total is None
+    assert order.subtotal is None
 
 
 @pytest.mark.parametrize("order_id", ["", " ", " order-1 "])
@@ -55,7 +55,7 @@ def test_order_id_cannot_be_changed() -> None:
         cast(Any, Order("order-1")).id = "order-2"
 
 
-def test_add_item_merges_same_product_and_calculates_total(
+def test_add_item_merges_same_product_and_calculates_subtotal(
     make_snapshot: SnapshotFactory,
 ) -> None:
     order = Order("order-1")
@@ -69,7 +69,7 @@ def test_add_item_merges_same_product_and_calculates_total(
         ("gadget", 1),
     ]
     assert order.currency == "USD"
-    assert order.total == Money(amount=Decimal("33.25"), currency="USD")
+    assert order.subtotal == Money(amount=Decimal("33.25"), currency="USD")
 
 
 def test_order_rejects_mixed_currencies(

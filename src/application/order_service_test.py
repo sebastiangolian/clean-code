@@ -53,7 +53,7 @@ def test_create_assigns_id_from_repository(service: OrderService) -> None:
 def test_create_adds_items_from_catalog(service: OrderService) -> None:
     order = service.create([RequestedItem("widget", 2)])
 
-    assert order.total == Money(amount=Decimal("5.00"), currency="USD")
+    assert order.subtotal == Money(amount=Decimal("5.00"), currency="USD")
     assert service.get("order-2").items == order.items
 
 
@@ -75,7 +75,7 @@ def test_add_item_persists_item_from_catalog(service: OrderService) -> None:
 
     order = service.get("order-1")
     assert [(item.product.id, item.quantity) for item in order.items] == [("widget", 2)]
-    assert order.total == Money(amount=Decimal("5.00"), currency="USD")
+    assert order.subtotal == Money(amount=Decimal("5.00"), currency="USD")
 
 
 def test_add_item_rejects_unknown_product(service: OrderService) -> None:
