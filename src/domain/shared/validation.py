@@ -7,6 +7,7 @@ from attrs import Attribute
 from domain.shared.errors import BusinessRuleError
 
 _CURRENCY_CODE = re.compile(r"[A-Z]{3}")
+_COUNTRY_CODE = re.compile(r"[A-Z]{2}")
 
 
 def require_text(value: str, name: str) -> None:
@@ -37,6 +38,11 @@ def require_currency_code(value: str) -> None:
         )
 
 
+def require_country_code(value: str) -> None:
+    if not _COUNTRY_CODE.fullmatch(value):
+        raise BusinessRuleError(f"country must be two uppercase letters, got {value!r}")
+
+
 def non_empty_text(name: str) -> Callable[[object, Attribute[str], str], None]:
     def validate(_instance: object, _attribute: Attribute[str], value: str) -> None:
         require_text(value, name)
@@ -58,6 +64,10 @@ def money_amount(
 
 def currency_code(_instance: object, _attribute: Attribute[str], value: str) -> None:
     require_currency_code(value)
+
+
+def country_code(_instance: object, _attribute: Attribute[str], value: str) -> None:
+    require_country_code(value)
 
 
 def _decimal_places(value: Decimal) -> int:

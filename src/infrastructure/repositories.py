@@ -3,6 +3,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from domain.catalog import Product, ProductRepository
+from domain.customers import Customer, CustomerRepository, Email
 from domain.inventory import StockItem, StockItemRepository
 from domain.ordering import (
     Order,
@@ -11,7 +12,7 @@ from domain.ordering import (
     OrderStatus,
     PriceBreakdown,
 )
-from domain.shared import ConcurrentChangeError
+from domain.shared import Address, ConcurrentChangeError
 
 
 class InMemoryProductRepository(ProductRepository):
@@ -28,10 +29,29 @@ class InMemoryProductRepository(ProductRepository):
         self._products.pop(product_id, None)
 
 
+class InMemoryCustomerRepository(CustomerRepository):
+    def __init__(self) -> None:
+        self._customers: dict[str, Customer] = {}
+
+    def get(self, customer_id: str) -> Customer | None:
+        return self._customers.get(customer_id)
+
+    def find_by_email(self, email: Email) -> Customer | None:
+        return next((c for c in self._customers.values() if c.email == email), None)
+
+    def next_id(self) -> str:
+        return str(uuid4())
+
+    def save(self, customer: Customer) -> None:
+        self._customers[customer.id] = customer
+
+
 class _OrderRecord(NamedTuple):
+    customer_id: str
     status: OrderStatus
     items: tuple[OrderItem, ...]
     agreed_price: PriceBreakdown | None
+    shipping_address: Address | None
 
 
 class InMemoryOrderRepository(OrderRepository):
@@ -42,14 +62,25 @@ class InMemoryOrderRepository(OrderRepository):
         record = self._orders.get(order_id)
         if record is None:
             return None
-        return Order.restore(order_id, record.status, record.items, record.agreed_price)
+        return Order.restore(
+            order_id,
+            record.customer_id,
+            record.status,
+            record.items,
+            record.agreed_price,
+            record.shipping_address,
+        )
 
     def next_id(self) -> str:
         return str(uuid4())
 
     def save(self, order: Order) -> None:
         self._orders[order.id] = _OrderRecord(
-            order.status, order.items, order.agreed_price
+            order.customer_id,
+            order.status,
+            order.items,
+            order.agreed_price,
+            order.shipping_address,
         )
 
 

@@ -5,6 +5,7 @@ import pytest
 
 from application import OrderService, RequestedItem
 from domain.catalog import Product
+from domain.customers import CustomerBlockedError
 from domain.ordering import (
     HasMinimumSubtotal,
     InvalidOrderStateError,
@@ -16,8 +17,9 @@ from domain.ordering import (
     PricingService,
     ProductSnapshot,
 )
-from domain.shared import DomainEvent, Money, NotFoundError
+from domain.shared import Address, DomainEvent, Money, NotFoundError
 from infrastructure import (
+    InMemoryCustomerRepository,
     InMemoryEventBus,
     InMemoryOrderRepository,
     InMemoryProductRepository,
@@ -33,23 +35,26 @@ def published() -> list[DomainEvent]:
 def service(
     make_product: Callable[..., Product],
     order_repository: InMemoryOrderRepository,
+    customer_repository: InMemoryCustomerRepository,
     published: list[DomainEvent],
 ) -> OrderService:
     products = InMemoryProductRepository()
     products.save(make_product())
     bus = InMemoryEventBus()
     bus.subscribe(DomainEvent, published.append)
-    service = OrderService(order_repository, products, bus, PricingService())
-    service.create()
+    service = OrderService(
+        order_repository, products, customer_repository, bus, PricingService()
+    )
+    service.create("customer-1")
     return service
 
 
 def test_create_assigns_id_from_repository(service: OrderService) -> None:
-    assert service.create().id == "order-2"
+    assert service.create("customer-1").id == "order-2"
 
 
 def test_create_adds_items_from_catalog(service: OrderService) -> None:
-    order = service.create([RequestedItem("widget", 2)])
+    order = service.create("customer-1", [RequestedItem("widget", 2)])
 
     assert order.subtotal == Money(amount=Decimal("5.00"), currency="USD")
     assert service.get("order-2").items == order.items
@@ -57,7 +62,7 @@ def test_create_adds_items_from_catalog(service: OrderService) -> None:
 
 def test_create_rejects_unknown_product_without_saving(service: OrderService) -> None:
     with pytest.raises(NotFoundError, match="product 'missing'"):
-        service.create([RequestedItem("missing", 1)])
+        service.create("customer-1", [RequestedItem("missing", 1)])
 
     with pytest.raises(NotFoundError):
         service.get("order-2")
@@ -168,6 +173,7 @@ def test_catalog_product_is_translated_into_ordering_snapshot(
 def test_submitted_order_keeps_its_price_when_discounts_change(
     make_product: Callable[..., Product],
     order_repository: InMemoryOrderRepository,
+    customer_repository: InMemoryCustomerRepository,
 ) -> None:
     products = InMemoryProductRepository()
     products.save(make_product(price="10.00"))
@@ -176,13 +182,21 @@ def test_submitted_order_keeps_its_price_when_discounts_change(
         applies_to=HasMinimumSubtotal(Money(amount=Decimal("0"), currency="USD")),
     )
     before = OrderService(
-        order_repository, products, InMemoryEventBus(), PricingService([half_off])
+        order_repository,
+        products,
+        customer_repository,
+        InMemoryEventBus(),
+        PricingService([half_off]),
     )
-    order = before.create([RequestedItem("widget", 1)])
+    order = before.create("customer-1", [RequestedItem("widget", 1)])
     before.submit(order.id)
 
     after = OrderService(
-        order_repository, products, InMemoryEventBus(), PricingService()
+        order_repository,
+        products,
+        customer_repository,
+        InMemoryEventBus(),
+        PricingService(),
     )
     price = after.price(after.get(order.id))
 
@@ -198,3 +212,41 @@ def test_draft_is_priced_with_current_discounts_and_empty_draft_has_no_price(
     order = service.add_item("order-1", "widget", 2)
 
     assert service.price(order) is not None
+
+
+def test_create_rejects_unknown_customer(service: OrderService) -> None:
+    with pytest.raises(NotFoundError, match="customer 'missing'"):
+        service.create("missing")
+
+    with pytest.raises(NotFoundError):
+        service.get("order-2")
+
+
+def test_submit_fixes_the_customers_current_shipping_address(
+    service: OrderService, customer_repository: InMemoryCustomerRepository
+) -> None:
+    new_address = Address(
+        street="Oak Avenue 7", city="Shelbyville", postal_code="54321", country="US"
+    )
+    customer = customer_repository.get("customer-1")
+    assert customer is not None
+    customer_repository.save(customer.with_shipping_address(new_address))
+    service.add_item("order-1", "widget", 1)
+
+    service.submit("order-1")
+
+    assert service.get("order-1").shipping_address == new_address
+
+
+def test_blocked_customer_cannot_submit_an_order(
+    service: OrderService, customer_repository: InMemoryCustomerRepository
+) -> None:
+    customer = customer_repository.get("customer-1")
+    assert customer is not None
+    customer_repository.save(customer.blocked())
+    service.add_item("order-1", "widget", 1)
+
+    with pytest.raises(CustomerBlockedError):
+        service.submit("order-1")
+
+    assert service.get("order-1").status is OrderStatus.DRAFT

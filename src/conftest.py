@@ -4,9 +4,14 @@ from decimal import Decimal
 import pytest
 
 from domain.catalog import Manufacturer, Product
+from domain.customers import Customer, Email
 from domain.ordering import Order, ProductSnapshot
-from domain.shared import Money
-from infrastructure import InMemoryOrderRepository
+from domain.shared import Address, Money
+from infrastructure import InMemoryCustomerRepository, InMemoryOrderRepository
+
+HOME = Address(
+    street="Main Street 1", city="Springfield", postal_code="12345", country="US"
+)
 
 
 @pytest.fixture
@@ -59,7 +64,7 @@ def usd() -> Callable[[str], Money]:
 @pytest.fixture
 def make_order() -> Callable[..., Order]:
     def make(product: ProductSnapshot, quantity: int = 1) -> Order:
-        order = Order("order-1")
+        order = Order("order-1", "customer-1")
         order.add_item(product, quantity)
         return order
 
@@ -95,3 +100,22 @@ class SequentialOrderRepository(InMemoryOrderRepository):
 @pytest.fixture
 def order_repository() -> InMemoryOrderRepository:
     return SequentialOrderRepository()
+
+
+@pytest.fixture
+def make_customer() -> Callable[..., Customer]:
+    def make(
+        customer_id: str = "customer-1", *, email: str = "jan@example.com"
+    ) -> Customer:
+        return Customer(customer_id, "Jan Kowalski", Email(email), HOME)
+
+    return make
+
+
+@pytest.fixture
+def customer_repository(
+    make_customer: Callable[..., Customer],
+) -> InMemoryCustomerRepository:
+    customers = InMemoryCustomerRepository()
+    customers.save(make_customer())
+    return customers

@@ -17,11 +17,14 @@ from domain.ordering import (
     PricingService,
     ProductSnapshot,
 )
-from domain.shared import BusinessRuleError, Money
+from domain.shared import Address, BusinessRuleError, Money
 
 SnapshotFactory = Callable[..., ProductSnapshot]
 NO_DISCOUNTS = PricingService()
 USD_0 = Money(amount=Decimal("0"), currency="USD")
+ADDRESS = Address(
+    street="Main Street 1", city="Springfield", postal_code="12345", country="US"
+)
 
 
 class AlwaysPriced:
@@ -30,18 +33,18 @@ class AlwaysPriced:
 
 
 def submit(order: Order) -> None:
-    order.submit(NO_DISCOUNTS)
+    order.submit(NO_DISCOUNTS, ADDRESS)
 
 
 @pytest.fixture
 def draft(make_snapshot: SnapshotFactory) -> Order:
-    order = Order("order-1")
+    order = Order("order-1", "customer-1")
     order.add_item(make_snapshot())
     return order
 
 
 def test_new_order_is_empty_draft() -> None:
-    order = Order("order-1")
+    order = Order("order-1", "customer-1")
 
     assert order.id == "order-1"
     assert order.status is OrderStatus.DRAFT
@@ -53,18 +56,18 @@ def test_new_order_is_empty_draft() -> None:
 @pytest.mark.parametrize("order_id", ["", " ", " order-1 "])
 def test_order_id_must_be_non_empty_without_padding(order_id: str) -> None:
     with pytest.raises(BusinessRuleError, match="order id"):
-        Order(order_id)
+        Order(order_id, "customer-1")
 
 
 def test_order_id_cannot_be_changed() -> None:
     with pytest.raises(AttributeError):
-        cast(Any, Order("order-1")).id = "order-2"
+        cast(Any, Order("order-1", "customer-1")).id = "order-2"
 
 
 def test_add_item_merges_same_product_and_calculates_subtotal(
     make_snapshot: SnapshotFactory,
 ) -> None:
-    order = Order("order-1")
+    order = Order("order-1", "customer-1")
 
     order.add_item(make_snapshot(price="10.25"), 2)
     order.add_item(make_snapshot("gadget"))
@@ -133,7 +136,7 @@ def test_draft_and_submitted_orders_can_be_cancelled(
 
 def test_empty_order_cannot_be_submitted_whatever_the_pricing() -> None:
     with pytest.raises(InvalidOrderStateError, match="empty"):
-        Order("order-1").submit(AlwaysPriced())
+        Order("order-1", "customer-1").submit(AlwaysPriced(), ADDRESS)
 
 
 @pytest.mark.parametrize(
@@ -160,7 +163,7 @@ def test_transition_not_allowed_in_current_state(
 def test_submitted_order_cannot_be_edited(
     draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
-    draft.submit(NO_DISCOUNTS)
+    draft.submit(NO_DISCOUNTS, ADDRESS)
 
     with pytest.raises(InvalidOrderStateError):
         draft.add_item(make_snapshot())
@@ -169,14 +172,21 @@ def test_submitted_order_cannot_be_edited(
 
 
 def test_order_identity_is_based_on_order_id(draft: Order) -> None:
-    assert draft == Order("order-1")
-    assert hash(draft) == hash(Order("order-1"))
+    assert draft == Order("order-1", "customer-1")
+    assert hash(draft) == hash(Order("order-1", "customer-1"))
 
 
 def test_restore_rebuilds_saved_state(draft: Order) -> None:
-    draft.submit(NO_DISCOUNTS)
+    draft.submit(NO_DISCOUNTS, ADDRESS)
 
-    order = Order.restore("order-1", draft.status, draft.items, draft.agreed_price)
+    order = Order.restore(
+        "order-1",
+        "customer-1",
+        draft.status,
+        draft.items,
+        draft.agreed_price,
+        draft.shipping_address,
+    )
 
     assert order.status is OrderStatus.SUBMITTED
     assert order.items == draft.items
@@ -185,7 +195,9 @@ def test_restore_rebuilds_saved_state(draft: Order) -> None:
 
 def test_restore_rejects_product_listed_twice(draft: Order) -> None:
     with pytest.raises(BusinessRuleError, match="more than once"):
-        Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *draft.items])
+        Order.restore(
+            "order-1", "customer-1", OrderStatus.DRAFT, [*draft.items, *draft.items]
+        )
 
 
 @pytest.mark.parametrize(
@@ -206,9 +218,10 @@ def test_restore_rejects_price_inconsistent_with_status(
 ) -> None:
     items = draft.items if with_items else ()
     agreed_price = NO_DISCOUNTS.price(draft) if with_agreed_price else None
+    address = ADDRESS if with_agreed_price else None
 
     with pytest.raises(BusinessRuleError, match=message):
-        Order.restore("order-1", status, items, agreed_price)
+        Order.restore("order-1", "customer-1", status, items, agreed_price, address)
 
 
 def test_order_with_part_of_the_stock_missing_stays_submitted(
@@ -253,11 +266,11 @@ def test_restore_rejects_draft_with_missing_stock(draft: Order) -> None:
     items = [item.with_missing_quantity(1) for item in draft.items]
 
     with pytest.raises(BusinessRuleError, match="draft order cannot have missing"):
-        Order.restore("order-1", OrderStatus.DRAFT, items)
+        Order.restore("order-1", "customer-1", OrderStatus.DRAFT, items)
 
 
 def test_cancelled_empty_draft_can_be_restored() -> None:
-    order = Order.restore("order-1", OrderStatus.CANCELLED, ())
+    order = Order.restore("order-1", "customer-1", OrderStatus.CANCELLED, ())
 
     assert order.status is OrderStatus.CANCELLED
     assert order.agreed_price is None
@@ -266,11 +279,16 @@ def test_cancelled_empty_draft_can_be_restored() -> None:
 def test_restore_enforces_order_rules(
     draft: Order, make_snapshot: SnapshotFactory
 ) -> None:
-    euro_order = Order("euro")
+    euro_order = Order("euro", "customer-1")
     euro_order.add_item(make_snapshot("euro", currency="EUR"))
 
     with pytest.raises(BusinessRuleError, match="same currency"):
-        Order.restore("order-1", OrderStatus.DRAFT, [*draft.items, *euro_order.items])
+        Order.restore(
+            "order-1",
+            "customer-1",
+            OrderStatus.DRAFT,
+            [*draft.items, *euro_order.items],
+        )
 
 
 def test_transition_error_names_both_statuses(draft: Order) -> None:
@@ -279,7 +297,7 @@ def test_transition_error_names_both_statuses(draft: Order) -> None:
 
 
 def test_lifecycle_changes_record_events(draft: Order) -> None:
-    draft.submit(NO_DISCOUNTS)
+    draft.submit(NO_DISCOUNTS, ADDRESS)
     draft.cancel()
 
     assert draft.pull_events() == (
@@ -292,7 +310,7 @@ def test_lifecycle_changes_record_events(draft: Order) -> None:
 
 
 def test_restored_order_has_no_events(draft: Order) -> None:
-    order = Order.restore("order-1", OrderStatus.DRAFT, draft.items)
+    order = Order.restore("order-1", "customer-1", OrderStatus.DRAFT, draft.items)
 
     assert order.pull_events() == ()
 
@@ -308,7 +326,7 @@ def test_submitted_order_keeps_agreed_price_and_event_carries_its_total(
         ]
     )
 
-    draft.submit(pricing)
+    draft.submit(pricing, ADDRESS)
 
     assert draft.agreed_price == PriceBreakdown(
         subtotal=Money(amount=Decimal("2.50"), currency="USD"),
@@ -319,3 +337,36 @@ def test_submitted_order_keeps_agreed_price_and_event_carries_its_total(
             order_id="order-1", total=Money(amount=Decimal("2.00"), currency="USD")
         ),
     )
+
+
+def test_order_belongs_to_a_customer() -> None:
+    assert Order("order-1", "customer-1").customer_id == "customer-1"
+
+    with pytest.raises(BusinessRuleError, match="customer id"):
+        Order("order-1", "")
+
+
+def test_submit_fixes_the_shipping_address(draft: Order) -> None:
+    assert draft.shipping_address is None
+
+    submit(draft)
+
+    assert draft.shipping_address == ADDRESS
+
+
+@pytest.mark.parametrize("with_agreed_price", [True, False])
+def test_restore_rejects_shipping_address_without_agreed_price_or_back(
+    draft: Order, with_agreed_price: bool
+) -> None:
+    agreed_price = NO_DISCOUNTS.price(draft) if with_agreed_price else None
+    address = None if with_agreed_price else ADDRESS
+
+    with pytest.raises(BusinessRuleError, match="shipping address and agreed price"):
+        Order.restore(
+            "order-1",
+            "customer-1",
+            OrderStatus.CANCELLED,
+            draft.items,
+            agreed_price,
+            address,
+        )

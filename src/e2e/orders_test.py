@@ -12,10 +12,13 @@ from api.orders.schemas import (
 )
 from domain.ordering import OrderStatus
 from e2e.client import ApiClient
-from e2e.data import GADGET, WIDGET
+from e2e.data import GADGET, HOME, JAN, NEW_HOME, WIDGET
 
 
 def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None:
+    # Register a customer
+    customer = api.register_customer(JAN)
+
     # Add products to the catalog
     api.create_product(WIDGET)
     api.create_product(GADGET)
@@ -26,7 +29,10 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
 
     # Create an order below the discount threshold
     order = api.create_order(
-        CreateOrderRequest(items=[OrderItemRequest(product_id="widget", quantity=2)])
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget", quantity=2)],
+        )
     )
     assert order.status == OrderStatus.DRAFT
     assert (order.subtotal, order.discount, order.total) == (
@@ -65,6 +71,7 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
     # Check the approved order
     assert api.get_order(order.order_id) == OrderResponse(
         order_id=order.order_id,
+        customer_id=customer.customer_id,
         status=OrderStatus.APPROVED,
         currency="USD",
         subtotal=Decimal("105.00"),
@@ -94,12 +101,16 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
                 total=Decimal("25.00"),
             ),
         ],
+        shipping_address=HOME,
     )
 
 
 def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
     api: ApiClient,
 ) -> None:
+    # Register a customer
+    customer = api.register_customer(JAN)
+
     # Add products to the catalog and put only one widget in stock
     api.create_product(WIDGET)
     api.create_product(GADGET)
@@ -109,10 +120,11 @@ def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
     # Order more widgets than are in stock
     order = api.create_order(
         CreateOrderRequest(
+            customer_id=customer.customer_id,
             items=[
                 OrderItemRequest(product_id="gadget", quantity=1),
                 OrderItemRequest(product_id="widget", quantity=2),
-            ]
+            ],
         )
     )
     api.submit_order(order.order_id)
@@ -140,23 +152,101 @@ def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
 
 
 def test_order_for_sold_out_product_is_cancelled(api: ApiClient) -> None:
+    # Register a customer
+    customer = api.register_customer(JAN)
+
     # Add a product and put one in stock
     api.create_product(WIDGET)
     api.restock_product("widget", RestockRequest(quantity=1))
 
     # Buy the last widget
     first_order = api.create_order(
-        CreateOrderRequest(items=[OrderItemRequest(product_id="widget")])
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget")],
+        )
     )
     api.submit_order(first_order.order_id)
 
     # Order a widget that is sold out
     second_order = api.create_order(
-        CreateOrderRequest(items=[OrderItemRequest(product_id="widget")])
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget")],
+        )
     )
     api.submit_order(second_order.order_id)
 
     # Check that only the second order was cancelled
     assert api.get_order(first_order.order_id).status == OrderStatus.SUBMITTED
     assert api.get_order(second_order.order_id).status == OrderStatus.CANCELLED
+    assert api.get_stock_item("widget").reserved == 1
+
+
+def test_order_keeps_the_shipping_address_it_was_submitted_with(
+    api: ApiClient,
+) -> None:
+    # Register a customer and add a product in stock
+    customer = api.register_customer(JAN)
+    api.create_product(WIDGET)
+    api.restock_product("widget", RestockRequest(quantity=5))
+
+    # Submit an order
+    order = api.create_order(
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget")],
+        )
+    )
+    order = api.submit_order(order.order_id)
+    assert order.shipping_address == HOME
+
+    # Move the customer to a new address
+    api.change_customer_shipping_address(customer.customer_id, NEW_HOME)
+
+    # Check that the submitted order still ships to the old address
+    assert api.get_order(order.order_id).shipping_address == HOME
+
+    # Check that a new order ships to the new address
+    new_order = api.create_order(
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget")],
+        )
+    )
+    assert api.submit_order(new_order.order_id).shipping_address == NEW_HOME
+
+
+def test_blocked_customer_can_submit_orders_again_after_unblocking(
+    api: ApiClient,
+) -> None:
+    # Register a customer and add a product in stock
+    customer = api.register_customer(JAN)
+    api.create_product(WIDGET)
+    api.restock_product("widget", RestockRequest(quantity=5))
+
+    # Block the customer with an order in the cart
+    order = api.create_order(
+        CreateOrderRequest(
+            customer_id=customer.customer_id,
+            items=[OrderItemRequest(product_id="widget")],
+        )
+    )
+    api.block_customer(customer.customer_id)
+
+    # Try to submit the order
+    with pytest.raises(HTTPStatusError) as error:
+        api.submit_order(order.order_id)
+    assert error.value.response.json() == {
+        "detail": f"customer '{customer.customer_id}' is blocked "
+        "and cannot place orders"
+    }
+    assert api.get_stock_item("widget").reserved == 0
+
+    # Unblock the customer and submit the order
+    api.unblock_customer(customer.customer_id)
+    order = api.submit_order(order.order_id)
+
+    # Check that the order was submitted and the stock reserved
+    assert order.status == OrderStatus.SUBMITTED
     assert api.get_stock_item("widget").reserved == 1

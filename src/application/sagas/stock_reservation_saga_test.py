@@ -17,6 +17,7 @@ from domain.ordering import (
 )
 from domain.shared import DomainEvent
 from infrastructure import (
+    InMemoryCustomerRepository,
     InMemoryEventBus,
     InMemoryOrderRepository,
     InMemoryProductRepository,
@@ -45,6 +46,7 @@ def events() -> InMemoryEventBus:
 def orders(
     make_product: Callable[..., Product],
     order_repository: InMemoryOrderRepository,
+    customer_repository: InMemoryCustomerRepository,
     inventory: InventoryService,
     published: list[DomainEvent],
     events: InMemoryEventBus,
@@ -52,7 +54,9 @@ def orders(
     products = InMemoryProductRepository()
     products.save(make_product("widget"))
     products.save(make_product("gadget"))
-    orders = OrderService(order_repository, products, events, PricingService())
+    orders = OrderService(
+        order_repository, products, customer_repository, events, PricingService()
+    )
     events.subscribe(DomainEvent, published.append)
     StockReservationSaga(orders, inventory).subscribe_to(events)
     return orders
@@ -61,7 +65,7 @@ def orders(
 def test_submitted_order_reserves_stock(
     orders: OrderService, inventory: InventoryService
 ) -> None:
-    order = orders.create([RequestedItem("widget", 2)])
+    order = orders.create("customer-1", [RequestedItem("widget", 2)])
 
     orders.submit(order.id)
 
@@ -74,7 +78,9 @@ def test_order_with_part_of_the_stock_reserves_it_and_records_the_rest_as_missin
     inventory: InventoryService,
     published: list[DomainEvent],
 ) -> None:
-    order = orders.create([RequestedItem("widget", 6), RequestedItem("gadget", 1)])
+    order = orders.create(
+        "customer-1", [RequestedItem("widget", 6), RequestedItem("gadget", 1)]
+    )
 
     orders.submit(order.id)
 
@@ -93,7 +99,7 @@ def test_order_with_nothing_in_stock_is_cancelled(
     inventory: InventoryService,
     published: list[DomainEvent],
 ) -> None:
-    order = orders.create([RequestedItem("gadget", 1)])
+    order = orders.create("customer-1", [RequestedItem("gadget", 1)])
 
     orders.submit(order.id)
 
@@ -105,7 +111,7 @@ def test_order_with_nothing_in_stock_is_cancelled(
 def test_cancelling_submitted_order_releases_stock(
     orders: OrderService, inventory: InventoryService
 ) -> None:
-    order = orders.create([RequestedItem("widget", 2)])
+    order = orders.create("customer-1", [RequestedItem("widget", 2)])
     orders.submit(order.id)
 
     orders.cancel(order.id)
@@ -116,7 +122,7 @@ def test_cancelling_submitted_order_releases_stock(
 def test_cancelling_draft_leaves_stock_untouched(
     orders: OrderService, inventory: InventoryService
 ) -> None:
-    order = orders.create([RequestedItem("widget", 2)])
+    order = orders.create("customer-1", [RequestedItem("widget", 2)])
 
     orders.cancel(order.id)
 
@@ -129,7 +135,7 @@ def test_repeated_order_submitted_event_reserves_stock_once(
     events: InMemoryEventBus,
     published: list[DomainEvent],
 ) -> None:
-    order = orders.create([RequestedItem("widget", 2)])
+    order = orders.create("customer-1", [RequestedItem("widget", 2)])
     orders.submit(order.id)
     (submitted,) = published
 
@@ -144,7 +150,7 @@ def test_late_order_submitted_event_for_cancelled_order_reserves_nothing(
     events: InMemoryEventBus,
     published: list[DomainEvent],
 ) -> None:
-    order = orders.create([RequestedItem("widget", 2)])
+    order = orders.create("customer-1", [RequestedItem("widget", 2)])
     orders.submit(order.id)
     (submitted,) = published
     orders.cancel(order.id)

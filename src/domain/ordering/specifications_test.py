@@ -34,7 +34,9 @@ def test_has_minimum_subtotal_compares_amounts_in_the_same_currency(
 
 
 def test_has_minimum_subtotal_is_not_met_by_empty_order(usd: MoneyFactory) -> None:
-    assert not HasMinimumSubtotal(usd("0")).is_satisfied_by(Order("order-1"))
+    assert not HasMinimumSubtotal(usd("0")).is_satisfied_by(
+        Order("order-1", "customer-1")
+    )
 
 
 def test_contains_products_of_manufacturer(

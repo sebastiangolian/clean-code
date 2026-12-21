@@ -3,6 +3,7 @@ from typing import NamedTuple
 
 from application.ports import EventPublisher
 from domain.catalog import ProductRepository
+from domain.customers import Customer, CustomerRepository
 from domain.ordering import (
     Order,
     OrderPricing,
@@ -23,16 +24,19 @@ class OrderService:
         self,
         orders: OrderRepository,
         products: ProductRepository,
+        customers: CustomerRepository,
         events: EventPublisher,
         pricing: OrderPricing,
     ) -> None:
         self._orders = orders
         self._products = products
+        self._customers = customers
         self._events = events
         self._pricing = pricing
 
-    def create(self, items: Iterable[RequestedItem] = ()) -> Order:
-        order = Order(self._orders.next_id())
+    def create(self, customer_id: str, items: Iterable[RequestedItem] = ()) -> Order:
+        self._customer(customer_id)
+        order = Order(self._orders.next_id(), customer_id)
         for item in items:
             order.add_item(self._snapshot_of(item.product_id), item.quantity)
         self._orders.save(order)
@@ -65,7 +69,9 @@ class OrderService:
 
     def submit(self, order_id: str) -> Order:
         order = self.get(order_id)
-        order.submit(self._pricing)
+        customer = self._customer(order.customer_id)
+        customer.ensure_can_order()
+        order.submit(self._pricing, customer.shipping_address)
         self._save(order)
         return order
 
@@ -86,6 +92,12 @@ class OrderService:
         order.record_missing_stock(missing)
         self._save(order)
         return order
+
+    def _customer(self, customer_id: str) -> Customer:
+        customer = self._customers.get(customer_id)
+        if customer is None:
+            raise NotFoundError(f"customer '{customer_id}' was not found")
+        return customer
 
     def _snapshot_of(self, product_id: str) -> ProductSnapshot:
         product = self._products.get(product_id)

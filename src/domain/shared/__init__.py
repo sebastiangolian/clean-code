@@ -9,9 +9,10 @@ from domain.shared.errors import (
 )
 from domain.shared.events import DomainEvent
 from domain.shared.specifications import Specification
-from domain.shared.value_objects import Money
+from domain.shared.value_objects import Address, Money
 
 __all__ = [
+    "Address",
     "AggregateRoot",
     "BusinessRuleError",
     "ConcurrentChangeError",

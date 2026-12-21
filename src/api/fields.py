@@ -33,7 +33,7 @@ def _to_cents(value: Decimal) -> Decimal:
     return value.quantize(_CENT)
 
 
-def _normalize_currency(value: object) -> object:
+def _strip_and_uppercase(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
 
@@ -47,6 +47,11 @@ NonNegativeAmount = Annotated[
 MoneyAmount = Annotated[Decimal, AfterValidator(_to_cents)]
 CurrencyCode = Annotated[
     StrictStr,
-    BeforeValidator(_normalize_currency),
+    BeforeValidator(_strip_and_uppercase),
     Field(pattern=r"^[A-Z]{3}$"),
+]
+CountryCode = Annotated[
+    StrictStr,
+    BeforeValidator(_strip_and_uppercase),
+    Field(pattern=r"^[A-Z]{2}$"),
 ]

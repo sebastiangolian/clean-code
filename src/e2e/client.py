@@ -1,6 +1,12 @@
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from api.customers.schemas import (
+    AddressData,
+    ChangeEmailRequest,
+    CustomerResponse,
+    RegisterCustomerRequest,
+)
 from api.inventory.schemas import RestockRequest, StockItemResponse
 from api.orders.schemas import CreateOrderRequest, OrderItemRequest, OrderResponse
 from api.products.schemas import CreateProductRequest, ProductResponse
@@ -9,6 +15,38 @@ from api.products.schemas import CreateProductRequest, ProductResponse
 class ApiClient:
     def __init__(self, http: TestClient) -> None:
         self._http = http
+
+    def register_customer(self, request: RegisterCustomerRequest) -> CustomerResponse:
+        response = self._http.post("/customers", json=_body(request))
+        return CustomerResponse.model_validate_json(response.content)
+
+    def get_customer(self, customer_id: str) -> CustomerResponse:
+        response = self._http.get(f"/customers/{customer_id}")
+        return CustomerResponse.model_validate_json(response.content)
+
+    def change_customer_email(
+        self, customer_id: str, request: ChangeEmailRequest
+    ) -> CustomerResponse:
+        response = self._http.put(
+            f"/customers/{customer_id}/email", json=_body(request)
+        )
+        return CustomerResponse.model_validate_json(response.content)
+
+    def change_customer_shipping_address(
+        self, customer_id: str, request: AddressData
+    ) -> CustomerResponse:
+        response = self._http.put(
+            f"/customers/{customer_id}/shipping-address", json=_body(request)
+        )
+        return CustomerResponse.model_validate_json(response.content)
+
+    def block_customer(self, customer_id: str) -> CustomerResponse:
+        response = self._http.post(f"/customers/{customer_id}/block")
+        return CustomerResponse.model_validate_json(response.content)
+
+    def unblock_customer(self, customer_id: str) -> CustomerResponse:
+        response = self._http.post(f"/customers/{customer_id}/unblock")
+        return CustomerResponse.model_validate_json(response.content)
 
     def create_product(self, request: CreateProductRequest) -> ProductResponse:
         response = self._http.post("/products", json=_body(request))

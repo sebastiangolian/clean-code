@@ -20,7 +20,7 @@ OrderFactory = Callable[..., Order]
 
 def test_empty_order_has_no_price() -> None:
     with pytest.raises(BusinessRuleError, match="empty order"):
-        PricingService().price(Order("order-1"))
+        PricingService().price(Order("order-1", "customer-1"))
 
 
 def test_price_without_discounts(

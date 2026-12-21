@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import create_app
+from infrastructure import InMemoryCustomerRepository
 
 
 def item_payload(product_id: str = "widget", quantity: object = 1) -> dict[str, object]:
@@ -21,29 +22,31 @@ def client(
             "/products", json=make_product_payload(product_id, currency=currency)
         )
         client.post(f"/inventory/{product_id}/restock", json={"quantity": 10})
-    client.post("/orders", json={})
+    client.post("/orders", json={"customer_id": "customer-1"})
     return client
 
 
 def test_create_order_returns_empty_draft(client: TestClient) -> None:
-    response = client.post("/orders", json={})
+    response = client.post("/orders", json={"customer_id": "customer-1"})
 
     assert response.status_code == 201
     assert response.json() == {
         "order_id": "order-2",
+        "customer_id": "customer-1",
         "status": "draft",
         "currency": None,
         "subtotal": "0.00",
         "discount": "0.00",
         "total": "0.00",
         "items": [],
+        "shipping_address": None,
     }
 
 
 def test_create_order_with_initial_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
-        json={"items": [item_payload("gadget")]},
+        json={"customer_id": "customer-1", "items": [item_payload("gadget")]},
     )
 
     assert response.status_code == 201
@@ -55,6 +58,7 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
     response = client.post(
         "/orders",
         json={
+            "customer_id": "customer-1",
             "items": [item_payload("widget"), item_payload("euro")],
         },
     )
@@ -66,7 +70,9 @@ def test_create_order_with_mixed_currencies_returns_422(client: TestClient) -> N
 
 
 def test_client_cannot_choose_order_id(client: TestClient) -> None:
-    response = client.post("/orders", json={"order_id": "custom"})
+    response = client.post(
+        "/orders", json={"customer_id": "customer-1", "order_id": "custom"}
+    )
 
     assert response.status_code == 422
 
@@ -102,7 +108,9 @@ def test_deleted_product_stays_in_existing_orders_but_cannot_be_ordered(
     client.delete("/products/widget")
 
     assert client.get("/orders/order-1").json() == order
-    response = client.post("/orders", json={"items": [item_payload("widget")]})
+    response = client.post(
+        "/orders", json={"customer_id": "customer-1", "items": [item_payload("widget")]}
+    )
     assert response.status_code == 404
 
 
@@ -196,6 +204,7 @@ def test_create_order_merges_repeated_items(client: TestClient) -> None:
     response = client.post(
         "/orders",
         json={
+            "customer_id": "customer-1",
             "items": [item_payload(quantity=2), item_payload()],
         },
     )
@@ -211,14 +220,17 @@ def test_create_order_rejects_invalid_item_quantity(
 ) -> None:
     response = client.post(
         "/orders",
-        json={"items": [item_payload(quantity=quantity)]},
+        json={"customer_id": "customer-1", "items": [item_payload(quantity=quantity)]},
     )
 
     assert response.status_code == 422
 
 
 def test_create_order_with_unknown_product_returns_404(client: TestClient) -> None:
-    response = client.post("/orders", json={"items": [item_payload("missing")]})
+    response = client.post(
+        "/orders",
+        json={"customer_id": "customer-1", "items": [item_payload("missing")]},
+    )
 
     assert response.status_code == 404
     assert client.get("/orders/order-2").status_code == 404
@@ -227,13 +239,19 @@ def test_create_order_with_unknown_product_returns_404(client: TestClient) -> No
 def test_create_order_rejects_client_supplied_price(client: TestClient) -> None:
     item = item_payload() | {"unit_price": "0.00"}
 
-    response = client.post("/orders", json={"items": [item]})
+    response = client.post(
+        "/orders", json={"customer_id": "customer-1", "items": [item]}
+    )
 
     assert response.status_code == 422
 
 
-def test_default_app_generates_uuid_order_ids() -> None:
-    response = TestClient(create_app()).post("/orders", json={})
+def test_default_app_generates_uuid_order_ids(
+    customer_repository: InMemoryCustomerRepository,
+) -> None:
+    client = TestClient(create_app(customers=customer_repository))
+
+    response = client.post("/orders", json={"customer_id": "customer-1"})
 
     assert UUID(response.json()["order_id"])
 
@@ -255,7 +273,11 @@ def test_order_from_100_usd_gets_default_discount(
     client.post("/products", json=make_product_payload("premium", price="50.00"))
 
     response = client.post(
-        "/orders", json={"items": [item_payload("premium", quantity=2)]}
+        "/orders",
+        json={
+            "customer_id": "customer-1",
+            "items": [item_payload("premium", quantity=2)],
+        },
     )
 
     body = response.json()
@@ -264,3 +286,17 @@ def test_order_from_100_usd_gets_default_discount(
         "10.00",
         "90.00",
     )
+
+
+def test_blocked_customer_cannot_submit_until_unblocked(client: TestClient) -> None:
+    client.post("/orders/order-1/items", json={"product_id": "widget"})
+    client.post("/customers/customer-1/block")
+
+    response = client.post("/orders/order-1/submit")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "customer 'customer-1' is blocked and cannot place orders"
+    }
+    client.post("/customers/customer-1/unblock")
+    assert client.post("/orders/order-1/submit").json()["status"] == "submitted"

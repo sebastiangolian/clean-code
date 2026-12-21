@@ -3,13 +3,19 @@ from collections.abc import Callable
 import pytest
 
 from domain.catalog import Product
+from domain.customers import Customer, Email
 from domain.inventory import StockItem
 from domain.ordering import Order, OrderStatus, PricingService, ProductSnapshot
-from domain.shared import ConcurrentChangeError
+from domain.shared import Address, ConcurrentChangeError
 from infrastructure import (
+    InMemoryCustomerRepository,
     InMemoryOrderRepository,
     InMemoryProductRepository,
     InMemoryStockItemRepository,
+)
+
+HOME = Address(
+    street="Main Street 1", city="Springfield", postal_code="12345", country="US"
 )
 
 
@@ -40,9 +46,9 @@ def test_order_repository_returns_saved_state(
     make_snapshot: Callable[..., ProductSnapshot],
 ) -> None:
     repository = InMemoryOrderRepository()
-    order = Order("order-1")
+    order = Order("order-1", "customer-1")
     order.add_item(make_snapshot(), 2)
-    order.submit(PricingService())
+    order.submit(PricingService(), HOME)
 
     repository.save(order)
     stored = repository.get("order-1")
@@ -51,12 +57,13 @@ def test_order_repository_returns_saved_state(
     assert stored.status is OrderStatus.SUBMITTED
     assert stored.items == order.items
     assert stored.agreed_price == order.agreed_price
+    assert (stored.customer_id, stored.shipping_address) == ("customer-1", HOME)
     assert repository.get("missing") is None
 
 
 def test_order_repository_ignores_changes_that_were_not_saved() -> None:
     repository = InMemoryOrderRepository()
-    repository.save(Order("order-1"))
+    repository.save(Order("order-1", "customer-1"))
 
     loaded = repository.get("order-1")
     assert loaded is not None
@@ -123,3 +130,16 @@ def test_stock_repository_rejects_new_stock_item_for_existing_product() -> None:
 
     with pytest.raises(ConcurrentChangeError):
         repository.save(StockItem("widget"))
+
+
+def test_customer_repository_returns_saved_customer_and_finds_by_email(
+    make_customer: Callable[..., Customer],
+) -> None:
+    repository = InMemoryCustomerRepository()
+    customer = make_customer()
+    repository.save(customer)
+
+    assert repository.get("customer-1") == customer
+    assert repository.find_by_email(Email("JAN@example.com")) == customer
+    assert repository.find_by_email(Email("anna@example.com")) is None
+    assert repository.get("missing") is None

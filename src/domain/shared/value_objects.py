@@ -3,7 +3,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from attrs import field, frozen
 
 from domain.shared.errors import BusinessRuleError
-from domain.shared.validation import currency_code, money_amount
+from domain.shared.validation import (
+    country_code,
+    currency_code,
+    money_amount,
+    non_empty_text,
+)
 
 _CENT = Decimal("0.01")
 
@@ -37,3 +42,11 @@ class Money:
             raise BusinessRuleError(
                 f"cannot combine {other.currency} with an amount in {self.currency}"
             )
+
+
+@frozen
+class Address:
+    street: str = field(validator=non_empty_text("street"))
+    city: str = field(validator=non_empty_text("city"))
+    postal_code: str = field(validator=non_empty_text("postal code"))
+    country: str = field(validator=country_code)

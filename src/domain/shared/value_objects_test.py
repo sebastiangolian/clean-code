@@ -4,7 +4,7 @@ from typing import Any, cast
 
 import pytest
 
-from domain.shared import BusinessRuleError, Money
+from domain.shared import Address, BusinessRuleError, Money
 
 MoneyFactory = Callable[[str], Money]
 
@@ -71,3 +71,25 @@ def test_money_percentage_rounds_to_cents(
 
 def test_money_zero_has_amount_zero(usd: MoneyFactory) -> None:
     assert Money.zero("USD") == usd("0")
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"street": ""}, "street"),
+        ({"city": " Springfield"}, "city"),
+        ({"postal_code": ""}, "postal code"),
+        ({"country": "us"}, "country"),
+        ({"country": "USA"}, "country"),
+    ],
+)
+def test_address_rejects_invalid_parts(changes: dict[str, str], message: str) -> None:
+    parts = {
+        "street": "Main Street 1",
+        "city": "Springfield",
+        "postal_code": "12345",
+        "country": "US",
+    }
+
+    with pytest.raises(BusinessRuleError, match=message):
+        Address(**(parts | changes))

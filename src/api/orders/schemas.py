@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
+from api.customers.schemas import AddressData
 from api.fields import MoneyAmount, NonEmptyText, PositiveQuantity, StrictModel
 from application import RequestedItem
 from domain.ordering import Order, OrderItem, OrderStatus, PriceBreakdown
@@ -16,6 +17,7 @@ class OrderItemRequest(StrictModel):
 
 
 class CreateOrderRequest(StrictModel):
+    customer_id: NonEmptyText
     items: list[OrderItemRequest] = Field(default_factory=list)
 
 
@@ -47,22 +49,30 @@ class OrderItemResponse(StrictModel):
 
 class OrderResponse(StrictModel):
     order_id: str
+    customer_id: str
     status: OrderStatus
     currency: str | None
     subtotal: MoneyAmount
     discount: MoneyAmount
     total: MoneyAmount
     items: list[OrderItemResponse]
+    shipping_address: AddressData | None
 
     @classmethod
     def from_domain(cls, order: Order, price: PriceBreakdown | None) -> OrderResponse:
         zero = Decimal("0")
         return cls(
             order_id=order.id,
+            customer_id=order.customer_id,
             status=order.status,
             currency=order.currency,
             subtotal=price.subtotal.amount if price else zero,
             discount=price.discount.amount if price else zero,
             total=price.total.amount if price else zero,
             items=[OrderItemResponse.from_domain(item) for item in order.items],
+            shipping_address=(
+                AddressData.from_domain(order.shipping_address)
+                if order.shipping_address
+                else None
+            ),
         )

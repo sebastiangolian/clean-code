@@ -9,7 +9,7 @@ from domain.ordering.value_objects import (
     PriceBreakdown,
     ProductSnapshot,
 )
-from domain.shared import AggregateRoot, BusinessRuleError, Money
+from domain.shared import Address, AggregateRoot, BusinessRuleError, Money
 from domain.shared.validation import require_text
 
 _EDITABLE_STATUSES = frozenset({OrderStatus.DRAFT})
@@ -26,33 +26,44 @@ class OrderPricing(Protocol):
 
 
 class Order(AggregateRoot):
-    def __init__(self, order_id: str) -> None:
+    def __init__(self, order_id: str, customer_id: str) -> None:
         require_text(order_id, "order id")
+        require_text(customer_id, "customer id")
         self._id = order_id
+        self._customer_id = customer_id
         self._items: list[OrderItem] = []
         self._status = OrderStatus.DRAFT
         self._agreed_price: PriceBreakdown | None = None
+        self._shipping_address: Address | None = None
 
     @classmethod
     def restore(
         cls,
         order_id: str,
+        customer_id: str,
         status: OrderStatus,
         items: Iterable[OrderItem],
         agreed_price: PriceBreakdown | None = None,
+        shipping_address: Address | None = None,
     ) -> Order:
-        order = cls(order_id)
+        order = cls(order_id, customer_id)
         for item in items:
             order._append_restored_item(item)
         order._status = status
         order._agreed_price = agreed_price
+        order._shipping_address = shipping_address
         order._ensure_agreed_price_matches_status()
+        order._ensure_shipping_address_fixed_with_price()
         order._ensure_draft_has_no_missing_stock()
         return order
 
     @property
     def id(self) -> str:
         return self._id
+
+    @property
+    def customer_id(self) -> str:
+        return self._customer_id
 
     @property
     def status(self) -> OrderStatus:
@@ -77,6 +88,10 @@ class Order(AggregateRoot):
     def agreed_price(self) -> PriceBreakdown | None:
         return self._agreed_price
 
+    @property
+    def shipping_address(self) -> Address | None:
+        return self._shipping_address
+
     def add_item(self, product: ProductSnapshot, quantity: int = 1) -> None:
         self._ensure_editable()
         self._merge_item(OrderItem(product=product, quantity=quantity))
@@ -99,12 +114,13 @@ class Order(AggregateRoot):
         if all(item.missing_quantity == item.quantity for item in self._items):
             self.cancel()
 
-    def submit(self, pricing: OrderPricing) -> None:
+    def submit(self, pricing: OrderPricing, shipping_address: Address) -> None:
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
         if not self._items:
             raise InvalidOrderStateError("an empty order cannot be submitted")
         agreed_price = pricing.price(self)
         self._agreed_price = agreed_price
+        self._shipping_address = shipping_address
         self._status = OrderStatus.SUBMITTED
         self._record_event(OrderSubmitted(order_id=self._id, total=agreed_price.total))
 
@@ -144,6 +160,12 @@ class Order(AggregateRoot):
             or self._agreed_price.subtotal != self.subtotal
         ):
             raise BusinessRuleError("the agreed price does not match the order")
+
+    def _ensure_shipping_address_fixed_with_price(self) -> None:
+        if (self._shipping_address is None) != (self._agreed_price is None):
+            raise BusinessRuleError(
+                "an order gets its shipping address and agreed price together"
+            )
 
     def _ensure_draft_has_no_missing_stock(self) -> None:
         if self._status is OrderStatus.DRAFT and any(

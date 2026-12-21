@@ -32,6 +32,12 @@ point of this project:
 - **DDD**: business rules live in the domain, inside the aggregate they protect;
   bounded contexts do not import each other; the API and infrastructure only
   translate and store.
+- **New aggregates start as frozen attrs classes**, with field validators and
+  changes that return a new instance through `evolve()`, like `Product` and
+  `Customer`. Use a plain class with private state only when an operation changes
+  several things at once under rules that span them, as in `Order` (items,
+  status, agreed price, and shipping address) and `StockItem` (stock on hand,
+  reservations, and version).
 
 A change ships with tests, and `make check` must pass. When a change knowingly
 departs from these rules, record it in
@@ -58,7 +64,8 @@ infrastructure ───> application (implements the EventPublisher and EventSu
   application-layer tests, which use the in-memory repositories, and they are
   listed by name.
 - **Bounded contexts do not import each other**: `domain.catalog`,
-  `domain.ordering`, and `domain.inventory` share only `domain.shared`.
+  `domain.customers`, `domain.ordering`, and `domain.inventory` share only
+  `domain.shared`.
 - **Domain and application use no web frameworks**: no FastAPI, Pydantic,
   Starlette, Uvicorn, or HTTP client below the API.
 
@@ -69,10 +76,10 @@ saga).
 
 | Package | Responsibility |
 | --- | --- |
-| `api` | One package per feature (`products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
-| `application` | `services/` with the `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's status, items, and agreed price; a product's stock on hand and reservations) and rebuilt with `Order.restore()` and `StockItem.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
-| `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Value objects, events, specifications, and `Product` are frozen [attrs](https://www.attrs.org) classes; attrs is the only third-party library in the domain, and no web framework is allowed there. |
+| `api` | One package per feature (`customers/`, `products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
+| `application` | `services/` with the `CustomerService`, `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `AlreadyExistsError`. |
+| `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's customer, status, items, agreed price, and shipping address; a product's stock on hand, reservations, and version) and rebuilt with `Order.restore()` and `StockItem.restore()`; customers, like products, are immutable and stored as they are, as a database adapter would, so a change is persisted only by `save()`. |
+| `domain` | Split into bounded contexts: `catalog` (products), `customers` (customers), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, `Address`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Value objects, events, specifications, `Product`, and `Customer` are frozen [attrs](https://www.attrs.org) classes; attrs is the only third-party library in the domain, and no web framework is allowed there. |
 
 `create_app()` wires services to repositories and accepts other implementations of
 each, so storage can change without touching controllers or services. It logs every
@@ -80,18 +87,18 @@ domain event.
 
 ## Domain
 
-The domain is split into three bounded contexts that do not import each other and
+The domain is split into four bounded contexts that do not import each other and
 share only the `shared` kernel. `ordering` has its own `ProductSnapshot` instead
 of the catalog's `Product`; `OrderService` translates a catalog product into a
 snapshot (an anti-corruption layer), so a change in the catalog model does not
 leak into orders and the contexts can later become separate services.
 
-- `Product`, `Order`, and `StockItem` are aggregate roots: they inherit `AggregateRoot`, an
+- `Product`, `Customer`, `Order`, and `StockItem` are aggregate roots: they inherit `AggregateRoot`, an
   `Entity` that also records domain events (`_record_event()`, `pull_events()`).
   `AggregateRoot.__new__()` gives every new instance its own empty list of events,
   so aggregates, plain classes and frozen attrs classes alike, need no extra call.
   `Entity` makes two instances equal when they have the same type and ID
-  (`_identity()`); recorded events never affect equality. `Product` is immutable.
+  (`_identity()`); recorded events never affect equality. `Product` and `Customer` are immutable.
 - Domain identifiers are named `id` (`product.id`, `order.id`); the API keeps
   prefixed names such as `product_id` in its JSON.
 - `Manufacturer` is a value object describing the product; it has no lifecycle
@@ -103,11 +110,12 @@ leak into orders and the contexts can later become separate services.
 - `OrderItem` is an immutable value object: a `ProductSnapshot` and a quantity,
   compared field by field.
 - `Order` gets its `id` from the order repository (`next_id()`); clients cannot
-  choose it. It is a plain class: its items and status are private and change
+  choose it. Every order belongs to a customer (`customer_id`). It is a plain class: its items and status are private and change
   only through `add_item()`, `remove_item()`, and the lifecycle methods. Its
   `subtotal` (before discounts) is `Money`, or `None` while the order is empty.
-  On submit it keeps the `agreed_price`, so later changes to the discount rules
-  do not change submitted or approved orders.
+  On submit it keeps the `agreed_price` and the customer's current
+  `shipping_address`, so later changes to the discount rules or to the
+  customer's address do not change submitted or approved orders.
 
 Rules enforced by the domain:
 
@@ -117,7 +125,8 @@ Rules enforced by the domain:
 - Quantities are positive integers; amounts are finite, non-negative `Decimal`
   values with at most two decimal places, and binary floats are rejected.
 - Currencies are three uppercase letters (the API uppercases them first).
-- A submitted or approved order has an agreed price that matches its items.
+- A submitted or approved order has an agreed price that matches its items, and
+  gets its shipping address together with that price.
 
 ```text
 DRAFT ── submit() ──> SUBMITTED ── approve() ──> APPROVED
@@ -165,6 +174,27 @@ change to `PricingService`.
 
 `DEFAULT_DISCOUNTS` in `policies.py` gives orders from 100 USD 10% off;
 `create_app()` uses it unless it is given other discount rules.
+
+### Customers
+
+`customers` keeps one `Customer` aggregate per customer: name, `Email`, shipping
+`Address`, and status. `Email` is a value object stored in lowercase, so
+`Jan@Example.com` and `jan@example.com` are the same address; `Address` (street,
+city, postal code, and a two-letter country code) lives in the shared kernel,
+because ordering keeps it too. `Customer` is immutable, like `Product`: changing
+the email or shipping address, blocking, and unblocking return a new customer
+(`with_email()`, `with_shipping_address()`, `blocked()`, `unblocked()`), which
+`CustomerService` saves.
+
+A blocked customer can still fill an order, but cannot submit it:
+`OrderService.submit()` loads the customer, calls `customer.ensure_can_order()`,
+which raises `CustomerBlockedError` (a `ConflictError`), and passes the customer's
+current address to `order.submit()`. Ordering stores only the customer's ID and
+that copy of the address, so it never imports `customers`.
+
+Emails are unique. The rule covers all customers, so no single aggregate can check
+it: `CustomerService` asks `CustomerRepository.find_by_email()` before registering
+a customer or changing an email, and raises `AlreadyExistsError`.
 
 ### Inventory and the stock reservation saga
 
@@ -251,27 +281,33 @@ becomes worth adding:
 | `OrderService` translates a catalog `Product` into a `ProductSnapshot` in a private method that reads `ProductRepository`, instead of going through its own catalog port. | Both contexts run in one process, and the translation is a few lines. | The catalog becomes a separate service: ordering then needs a port with an adapter, for example an HTTP client. |
 | `ProductService.create()` takes a `Product` that the API builds from the request, instead of a plain input such as `RequestedItem`. | The request already holds all product data, and creating a product has no logic beyond building it. | Products are created from another entry point too, such as a file import or a message consumer, or creation gains its own rules. |
 | `StockReservationSaga` depends on `OrderService` and `InventoryService` directly, not on interfaces. | Each has one implementation, and tests use the real services with in-memory repositories. | The saga has to work with another implementation, such as a remote inventory service. |
-| `Product` and `StockItem` record no domain events, although `AggregateRoot` supports them. | Nothing reacts to product or stock changes yet. | Another context or a saga needs to react to them. |
+| `Product`, `Customer`, and `StockItem` record no domain events, although `AggregateRoot` supports them. | Nothing reacts to product, customer, or stock changes yet. | Another context or a saga needs to react to them, for example to cancel the drafts of a blocked customer. |
+| Unique emails are checked by reading the repository before saving, without a lock or a unique index. | The in-memory repository has no concurrent registrations in practice. | Customers are stored in a database: a unique index on the email then catches two registrations at the same time. |
 | The event bus is in memory and synchronous, with no transactional outbox (see the known limitation above). | Orders and events live in the same process memory, so a crash loses both together and they cannot drift apart. | Orders are stored in a database or events go through a message broker. |
 
 ## HTTP API
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |
+| `POST` | `/customers` | `RegisterCustomerRequest` (`name`, `email`, `shipping_address`) | `201` active customer with a generated `customer_id` |
+| `GET` | `/customers/{customer_id}` | — | customer |
+| `PUT` | `/customers/{customer_id}/email` | `ChangeEmailRequest` (`email`) | customer with the new email |
+| `PUT` | `/customers/{customer_id}/shipping-address` | `AddressData` | customer with the new address; submitted orders keep theirs |
+| `POST` | `/customers/{customer_id}/block`, `/unblock` | — | customer in its new status |
 | `POST` | `/products` | `CreateProductRequest` | `201` created product |
 | `GET` | `/products/{product_id}` | — | product |
 | `DELETE` | `/products/{product_id}` | — | `204`; orders that already contain the product keep it |
-| `POST` | `/orders` | `CreateOrderRequest` (`items` of `product_id` + `quantity`) | `201` draft order with a generated `order_id` |
+| `POST` | `/orders` | `CreateOrderRequest` (`customer_id`, `items` of `product_id` + `quantity`) | `201` draft order with a generated `order_id` |
 | `GET` | `/orders/{order_id}` | — | order |
 | `POST` | `/orders/{order_id}/items` | `OrderItemRequest` (`product_id`, `quantity` = 1) | order with a catalog product added |
 | `DELETE` | `/orders/{order_id}/items/{product_id}` | — | order without the item |
-| `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state; submitting reserves stock or cancels the order, cancelling releases it |
+| `POST` | `/orders/{order_id}/submit`, `/approve`, `/cancel` | — | order in its new state; submitting fixes the shipping address and reserves stock, cancelling releases it |
 | `GET` | `/inventory/{product_id}` | — | `on_hand`, `reserved`, and `available` stock |
 | `POST` | `/inventory/{product_id}/restock` | `RestockRequest` (`quantity`) | stock after adding the quantity |
 
 Order responses contain `subtotal`, `discount`, and `total` (after discount):
 a draft is priced with the current discount rules, and a submitted order shows its
-agreed price.
+agreed price. `shipping_address` is `null` until the order is submitted.
 Amounts are sent and returned as decimal strings and always have two decimal
 places, such as `"12.50"`; a request amount with more than two is rejected. Application
 and domain errors are returned as `{"detail": "<message>"}`; an invalid request
@@ -281,8 +317,8 @@ needs no change in the API as long as it derives from the right one:
 
 | Status | Cause |
 | --- | --- |
-| `404` | `NotFoundError`: unknown product, order, product without stock, or order item (`OrderItemNotFoundError`). |
-| `409` | `ConflictError`: duplicate product ID (`AlreadyExistsError`), an operation not allowed in the order's current state (`InvalidOrderStateError`), or stock changed by another request at the same time (`ConcurrentChangeError`). |
+| `404` | `NotFoundError`: unknown customer, product, order, product without stock, or order item (`OrderItemNotFoundError`). |
+| `409` | `ConflictError`: duplicate product ID or customer email (`AlreadyExistsError`), a blocked customer submitting an order (`CustomerBlockedError`), an operation not allowed in the order's current state (`InvalidOrderStateError`), or stock changed by another request at the same time (`ConcurrentChangeError`). |
 | `422` | Invalid request body, or `BusinessRuleError`: a broken business rule such as mixed currencies. |
 
 Any other exception is a bug and returns `500` without exposing its message.

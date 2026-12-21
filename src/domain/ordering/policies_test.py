@@ -33,7 +33,7 @@ def test_empty_order_gets_no_discount(usd: MoneyFactory) -> None:
         percent=Decimal("15"), applies_to=HasMinimumSubtotal(usd("0"))
     )
 
-    assert rule.discount_for(Order("order-1")) is None
+    assert rule.discount_for(Order("order-1", "customer-1")) is None
 
 
 def test_discount_rule_combines_specifications(
