@@ -19,6 +19,25 @@ as in production through `ApiClient` (`src/e2e/client.py`): one method per
 endpoint, the API's own request and response models, and an error on any non-2xx
 response (`make e2e`).
 
+## Contributing
+
+Every change must follow Clean Code, SOLID, and DDD, since showing them is the
+point of this project:
+
+- **Clean Code**: names say in business words what the code does, functions are
+  short and do one thing, and the code needs no comments to be understood.
+- **SOLID**: a new discount rule or error is a new class, with no change to the
+  code that uses it, and code depends on the domain's `Protocol`s, not on
+  concrete infrastructure.
+- **DDD**: business rules live in the domain, inside the aggregate they protect;
+  bounded contexts do not import each other; the API and infrastructure only
+  translate and store.
+
+A change ships with tests, and `make check` must pass. When a change knowingly
+departs from these rules, record it in
+[Deliberate simplifications](#deliberate-simplifications) with the reason and the
+point at which it should be revisited.
+
 ## Layers
 
 Dependencies point inwards only:
