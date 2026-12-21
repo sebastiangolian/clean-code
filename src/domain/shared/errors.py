@@ -4,3 +4,7 @@ class DomainError(Exception):
 
 class BusinessRuleError(DomainError):
     pass
+
+
+class ConcurrentChangeError(DomainError):
+    pass

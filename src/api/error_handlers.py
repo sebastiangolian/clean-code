@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 
 from application import AlreadyExistsError, NotFoundError
 from domain.ordering import InvalidOrderStateError, OrderItemNotFoundError
-from domain.shared import BusinessRuleError
+from domain.shared import BusinessRuleError, ConcurrentChangeError
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -18,6 +18,9 @@ def register_error_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(
         InvalidOrderStateError, _respond_with(status.HTTP_409_CONFLICT)
+    )
+    app.add_exception_handler(
+        ConcurrentChangeError, _respond_with(status.HTTP_409_CONFLICT)
     )
     app.add_exception_handler(
         BusinessRuleError, _respond_with(status.HTTP_422_UNPROCESSABLE_CONTENT)

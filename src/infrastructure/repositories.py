@@ -1,3 +1,4 @@
+from threading import Lock
 from typing import NamedTuple
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from domain.ordering import (
     OrderStatus,
     PriceBreakdown,
 )
+from domain.shared import ConcurrentChangeError
 
 
 class InMemoryProductRepository(ProductRepository):
@@ -54,19 +56,31 @@ class InMemoryOrderRepository(OrderRepository):
 class _StockItemRecord(NamedTuple):
     on_hand: int
     reservations: dict[str, int]
+    version: int
 
 
 class InMemoryStockItemRepository(StockItemRepository):
     def __init__(self) -> None:
         self._stock_items: dict[str, _StockItemRecord] = {}
+        self._lock = Lock()
 
     def get(self, product_id: str) -> StockItem | None:
         record = self._stock_items.get(product_id)
         if record is None:
             return None
-        return StockItem.restore(product_id, record.on_hand, record.reservations)
+        return StockItem.restore(
+            product_id, record.on_hand, record.reservations, version=record.version
+        )
 
     def save(self, stock_item: StockItem) -> None:
-        self._stock_items[stock_item.product_id] = _StockItemRecord(
-            stock_item.on_hand, dict(stock_item.reservations)
-        )
+        with self._lock:
+            record = self._stock_items.get(stock_item.product_id)
+            stored_version = record.version if record else 0
+            if stock_item.version != stored_version:
+                raise ConcurrentChangeError(
+                    f"stock of '{stock_item.product_id}' was changed by another "
+                    f"request, try again"
+                )
+            self._stock_items[stock_item.product_id] = _StockItemRecord(
+                stock_item.on_hand, dict(stock_item.reservations), stored_version + 1
+            )

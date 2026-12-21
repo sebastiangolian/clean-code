@@ -156,6 +156,13 @@ product once: asking again returns the first reservation and changes nothing.
 `InventoryService.reserve()` returns the quantity missing for each product that
 could not be reserved in full.
 
+`StockItem` uses optimistic locking, because two orders can reserve the same
+product at the same time. Each stock item has a `version`: the repository checks
+that the version being saved is still the stored one, stores the change with the
+next version, and otherwise raises `ConcurrentChangeError`, which the API returns as
+`409`. A request that loses the race changes nothing and can be sent again; a saved
+copy is outdated, so the next change starts by loading the stock item again.
+
 Ordering and inventory never call each other. `StockReservationSaga` in the
 application layer reacts to ordering's events and sends commands to both sides:
 
@@ -254,7 +261,7 @@ errors:
 | Status | Cause |
 | --- | --- |
 | `404` | Unknown product, order, or product without stock (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
-| `409` | Duplicate product ID (`AlreadyExistsError`), or an operation not allowed in the order's current state (`InvalidOrderStateError`). |
+| `409` | Duplicate product ID (`AlreadyExistsError`), an operation not allowed in the order's current state (`InvalidOrderStateError`), or stock changed by another request at the same time (`ConcurrentChangeError`). |
 | `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
 
 Any other exception is a bug and returns `500` without exposing its message.

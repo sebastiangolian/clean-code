@@ -15,6 +15,7 @@ def test_new_stock_item_is_empty() -> None:
     stock_item = StockItem("widget")
 
     assert (stock_item.on_hand, stock_item.reserved, stock_item.available) == (0, 0, 0)
+    assert stock_item.version == 0
     assert stock_item.pull_events() == ()
 
 
@@ -78,25 +79,26 @@ def test_release_returns_stock_and_ignores_unknown_orders(
 
 
 def test_restore_rebuilds_saved_state() -> None:
-    stock_item = StockItem.restore("widget", 10, {"order-1": 4})
+    stock_item = StockItem.restore("widget", 10, {"order-1": 4}, version=3)
 
-    assert (stock_item.on_hand, stock_item.available) == (10, 6)
+    assert (stock_item.on_hand, stock_item.available, stock_item.version) == (10, 6, 3)
 
 
 @pytest.mark.parametrize(
-    ("on_hand", "reservations", "message"),
+    ("on_hand", "reservations", "version", "message"),
     [
-        (2, {"order-1": 3}, "cannot exceed stock on hand"),
-        (-1, {}, "cannot exceed stock on hand"),
-        (5, {"order-1": 0}, "quantity"),
+        (2, {"order-1": 3}, 1, "cannot exceed stock on hand"),
+        (-1, {}, 1, "cannot exceed stock on hand"),
+        (5, {"order-1": 0}, 1, "quantity"),
+        (5, {}, -1, "version"),
     ],
 )
 def test_restore_rejects_inconsistent_stock(
-    on_hand: int, reservations: dict[str, int], message: str
+    on_hand: int, reservations: dict[str, int], version: int, message: str
 ) -> None:
     with pytest.raises(BusinessRuleError, match=message):
-        StockItem.restore("widget", on_hand, reservations)
+        StockItem.restore("widget", on_hand, reservations, version=version)
 
 
 def test_stock_item_identity_is_based_on_product_id() -> None:
-    assert StockItem("widget") == StockItem.restore("widget", 3, {})
+    assert StockItem("widget") == StockItem.restore("widget", 3, {}, version=1)

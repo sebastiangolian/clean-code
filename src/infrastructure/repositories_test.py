@@ -1,8 +1,11 @@
 from collections.abc import Callable
 
+import pytest
+
 from domain.catalog import Product
 from domain.inventory import StockItem
 from domain.ordering import Order, OrderStatus, PricingService, ProductSnapshot
+from domain.shared import ConcurrentChangeError
 from infrastructure import (
     InMemoryOrderRepository,
     InMemoryProductRepository,
@@ -79,3 +82,44 @@ def test_stock_repository_returns_saved_state_and_ignores_unsaved_changes() -> N
     assert stored is not None
     assert (stored.on_hand, dict(stored.reservations)) == (10, {"order-1": 4})
     assert repository.get("missing") is None
+
+
+def test_stock_repository_counts_versions() -> None:
+    repository = InMemoryStockItemRepository()
+    repository.save(StockItem("widget"))
+
+    loaded = repository.get("widget")
+    assert loaded is not None
+    assert loaded.version == 1
+    loaded.restock(5)
+    repository.save(loaded)
+
+    stored = repository.get("widget")
+    assert stored is not None
+    assert stored.version == 2
+
+
+def test_stock_repository_rejects_saving_an_outdated_copy() -> None:
+    repository = InMemoryStockItemRepository()
+    repository.save(StockItem.restore("widget", 1, {}, version=0))
+    first = repository.get("widget")
+    second = repository.get("widget")
+    assert first is not None and second is not None
+    first.reserve("order-1", 1)
+    second.reserve("order-2", 1)
+    repository.save(first)
+
+    with pytest.raises(ConcurrentChangeError, match="'widget' was changed"):
+        repository.save(second)
+
+    stored = repository.get("widget")
+    assert stored is not None
+    assert dict(stored.reservations) == {"order-1": 1}
+
+
+def test_stock_repository_rejects_new_stock_item_for_existing_product() -> None:
+    repository = InMemoryStockItemRepository()
+    repository.save(StockItem("widget"))
+
+    with pytest.raises(ConcurrentChangeError):
+        repository.save(StockItem("widget"))

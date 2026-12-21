@@ -11,16 +11,25 @@ class StockItem(AggregateRoot):
         self._product_id = product_id
         self._on_hand = 0
         self._reservations: dict[str, int] = {}
+        self._version = 0
 
     @classmethod
     def restore(
-        cls, product_id: str, on_hand: int, reservations: Mapping[str, int]
+        cls,
+        product_id: str,
+        on_hand: int,
+        reservations: Mapping[str, int],
+        *,
+        version: int,
     ) -> StockItem:
         stock_item = cls(product_id)
         for quantity in reservations.values():
             require_positive_quantity(quantity)
+        if version < 0:
+            raise BusinessRuleError("version cannot be negative")
         stock_item._on_hand = on_hand
         stock_item._reservations = dict(reservations)
+        stock_item._version = version
         stock_item._ensure_reserved_within_on_hand()
         return stock_item
 
@@ -31,6 +40,10 @@ class StockItem(AggregateRoot):
     @property
     def on_hand(self) -> int:
         return self._on_hand
+
+    @property
+    def version(self) -> int:
+        return self._version
 
     @property
     def reservations(self) -> Mapping[str, int]:
