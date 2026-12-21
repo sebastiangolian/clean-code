@@ -38,6 +38,9 @@ point of this project:
   several things at once under rules that span them, as in `Order` (items,
   status, agreed price, and shipping address) and `StockItem` (stock on hand,
   reservations, and version).
+- **Data classes are frozen attrs classes in every layer**, including service
+  inputs such as `RequestedItem` and stored records; Pydantic is used only for
+  HTTP request and response models in `api`.
 
 A change ships with tests, and `make check` must pass. When a change knowingly
 departs from these rules, record it in

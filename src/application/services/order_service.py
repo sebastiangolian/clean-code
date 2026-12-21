@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
-from typing import NamedTuple
+
+from attrs import frozen
 
 from application.ports import EventPublisher
 from domain.catalog import ProductRepository
@@ -14,7 +15,8 @@ from domain.ordering import (
 from domain.shared import NotFoundError
 
 
-class RequestedItem(NamedTuple):
+@frozen
+class RequestedItem:
     product_id: str
     quantity: int
 

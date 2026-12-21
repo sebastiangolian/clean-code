@@ -1,6 +1,7 @@
 from threading import Lock
-from typing import NamedTuple
 from uuid import uuid4
+
+from attrs import frozen
 
 from domain.catalog import Product, ProductRepository
 from domain.customers import Customer, CustomerRepository, Email
@@ -46,7 +47,8 @@ class InMemoryCustomerRepository(CustomerRepository):
         self._customers[customer.id] = customer
 
 
-class _OrderRecord(NamedTuple):
+@frozen
+class _OrderRecord:
     customer_id: str
     status: OrderStatus
     items: tuple[OrderItem, ...]
@@ -84,7 +86,8 @@ class InMemoryOrderRepository(OrderRepository):
         )
 
 
-class _StockItemRecord(NamedTuple):
+@frozen
+class _StockItemRecord:
     on_hand: int
     reservations: dict[str, int]
     version: int

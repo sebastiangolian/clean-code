@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass
 
+from attrs import frozen
 from fastapi import FastAPI
 
 from api.customers.router import create_customer_router
@@ -54,7 +54,7 @@ def create_app(
     return _create_http_app(services)
 
 
-@dataclass(frozen=True, slots=True)
+@frozen
 class _Services:
     customers: CustomerService
     products: ProductService
