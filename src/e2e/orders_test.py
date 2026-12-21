@@ -12,7 +12,7 @@ from api.orders.schemas import (
 )
 from domain.ordering import OrderStatus
 from e2e.client import ApiClient
-from e2e.conftest import GADGET, WIDGET
+from e2e.data import GADGET, WIDGET
 
 
 def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None:
