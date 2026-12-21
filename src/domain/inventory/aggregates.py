@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from domain.inventory.errors import InsufficientStockError
 from domain.shared import AggregateRoot, BusinessRuleError
 from domain.shared.validation import require_positive_quantity, require_text
 
@@ -49,23 +48,15 @@ class StockItem(AggregateRoot):
         require_positive_quantity(quantity)
         self._on_hand += quantity
 
-    def reserve(self, order_id: str, quantity: int) -> None:
+    def reserve(self, order_id: str, quantity: int) -> int:
         require_text(order_id, "order id")
         require_positive_quantity(quantity)
-        reserved = self._reservations.get(order_id)
-        if reserved == quantity:
-            return
-        if reserved is not None:
-            raise BusinessRuleError(
-                f"order '{order_id}' already has {reserved} of "
-                f"'{self._product_id}' reserved"
-            )
-        if quantity > self.available:
-            raise InsufficientStockError(
-                f"only {self.available} of '{self._product_id}' available, "
-                f"{quantity} requested"
-            )
-        self._reservations[order_id] = quantity
+        if order_id in self._reservations:
+            return self._reservations[order_id]
+        reserved = min(quantity, self.available)
+        if reserved:
+            self._reservations[order_id] = reserved
+        return reserved
 
     def release(self, order_id: str) -> None:
         self._reservations.pop(order_id, None)

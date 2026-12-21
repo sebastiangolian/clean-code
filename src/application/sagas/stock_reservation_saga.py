@@ -1,7 +1,7 @@
 from application.ports import EventSubscriber
 from application.services.inventory_service import InventoryService
 from application.services.order_service import OrderService
-from domain.inventory import InsufficientStockError, StockRequest
+from domain.inventory import StockRequest
 from domain.ordering import Order, OrderCancelled, OrderStatus, OrderSubmitted
 
 
@@ -18,10 +18,8 @@ class StockReservationSaga:
         order = self._orders.get(event.order_id)
         if order.status is not OrderStatus.SUBMITTED:
             return
-        try:
-            self._inventory.reserve(order.id, _stock_requests_for(order))
-        except InsufficientStockError:
-            self._orders.cancel(order.id)
+        missing = self._inventory.reserve(order.id, _stock_requests_for(order))
+        self._orders.record_missing_stock(order.id, missing)
 
     def _on_order_cancelled(self, event: OrderCancelled) -> None:
         order = self._orders.get(event.order_id)

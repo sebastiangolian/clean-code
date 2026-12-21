@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Protocol
 
 from domain.ordering.errors import InvalidOrderStateError, OrderItemNotFoundError
@@ -47,6 +47,7 @@ class Order(AggregateRoot):
         order._status = status
         order._agreed_price = agreed_price
         order._ensure_agreed_price_matches_status()
+        order._ensure_draft_has_no_missing_stock()
         return order
 
     @property
@@ -82,12 +83,21 @@ class Order(AggregateRoot):
 
     def remove_item(self, product_id: str) -> None:
         self._ensure_editable()
-        index = self._find_item_index(product_id)
-        if index is None:
-            raise OrderItemNotFoundError(
-                f"order '{self._id}' has no item for product '{product_id}'"
+        del self._items[self._item_index_of(product_id)]
+
+    def record_missing_stock(self, missing: Mapping[str, int]) -> None:
+        if self._status is not OrderStatus.SUBMITTED:
+            raise InvalidOrderStateError(
+                f"missing stock can be recorded only for a submitted order, "
+                f"not a '{self._status}' one"
             )
-        del self._items[index]
+        items = list(self._items)
+        for product_id, quantity in missing.items():
+            index = self._item_index_of(product_id)
+            items[index] = items[index].with_missing_quantity(quantity)
+        self._items = items
+        if all(item.missing_quantity == item.quantity for item in self._items):
+            self.cancel()
 
     def submit(self, pricing: OrderPricing) -> None:
         self._ensure_transition_allowed(OrderStatus.SUBMITTED)
@@ -135,6 +145,12 @@ class Order(AggregateRoot):
         ):
             raise BusinessRuleError("the agreed price does not match the order")
 
+    def _ensure_draft_has_no_missing_stock(self) -> None:
+        if self._status is OrderStatus.DRAFT and any(
+            item.missing_quantity for item in self._items
+        ):
+            raise BusinessRuleError("a draft order cannot have missing stock")
+
     def _append_restored_item(self, item: OrderItem) -> None:
         if self._find_item_index(item.product.id) is not None:
             raise BusinessRuleError(
@@ -162,6 +178,14 @@ class Order(AggregateRoot):
             raise BusinessRuleError(
                 "all products in an order must use the same currency"
             )
+
+    def _item_index_of(self, product_id: str) -> int:
+        index = self._find_item_index(product_id)
+        if index is None:
+            raise OrderItemNotFoundError(
+                f"order '{self._id}' has no item for product '{product_id}'"
+            )
+        return index
 
     def _find_item_index(self, product_id: str) -> int | None:
         return next(

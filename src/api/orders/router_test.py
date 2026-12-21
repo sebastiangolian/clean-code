@@ -156,14 +156,11 @@ def test_submitted_order_reserves_stock(client: TestClient) -> None:
     }
 
 
-def test_order_without_enough_stock_is_cancelled(client: TestClient) -> None:
+def test_order_item_shows_missing_quantity(client: TestClient) -> None:
     client.post("/orders/order-1/items", json=item_payload(quantity=11))
+    client.post("/orders/order-1/submit")
 
-    response = client.post("/orders/order-1/submit")
-
-    assert response.json()["status"] == "submitted"
-    assert client.get("/orders/order-1").json()["status"] == "cancelled"
-    assert client.get("/inventory/widget").json()["reserved"] == 0
+    assert client.get("/orders/order-1").json()["items"][0]["missing_quantity"] == 1
 
 
 def test_cancelling_submitted_order_releases_stock(client: TestClient) -> None:

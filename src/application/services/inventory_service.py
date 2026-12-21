@@ -20,16 +20,20 @@ class InventoryService:
         self._stock_items.save(stock_item)
         return stock_item
 
-    def reserve(self, order_id: str, requests: Iterable[StockRequest]) -> None:
-        reserved = []
+    def reserve(
+        self, order_id: str, requests: Iterable[StockRequest]
+    ) -> dict[str, int]:
+        missing = {}
         for request in requests:
             stock_item = self._stock_items.get(request.product_id) or StockItem(
                 request.product_id
             )
-            stock_item.reserve(order_id, request.quantity)
-            reserved.append(stock_item)
-        for stock_item in reserved:
-            self._stock_items.save(stock_item)
+            reserved = stock_item.reserve(order_id, request.quantity)
+            if reserved:
+                self._stock_items.save(stock_item)
+            if reserved < request.quantity:
+                missing[request.product_id] = request.quantity - reserved
+        return missing
 
     def release(self, order_id: str, product_ids: Iterable[str]) -> None:
         for product_id in product_ids:

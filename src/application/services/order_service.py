@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
 from application.errors import NotFoundError
@@ -78,6 +78,12 @@ class OrderService:
     def cancel(self, order_id: str) -> Order:
         order = self.get(order_id)
         order.cancel()
+        self._save(order)
+        return order
+
+    def record_missing_stock(self, order_id: str, missing: Mapping[str, int]) -> Order:
+        order = self.get(order_id)
+        order.record_missing_stock(missing)
         self._save(order)
         return order
 

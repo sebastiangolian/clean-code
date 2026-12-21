@@ -25,6 +25,7 @@ class OrderItemResponse(StrictModel):
     manufacturer_id: str
     manufacturer_name: str
     quantity: int
+    missing_quantity: int
     unit_price: MoneyAmount
     currency: str
     total: MoneyAmount
@@ -37,6 +38,7 @@ class OrderItemResponse(StrictModel):
             manufacturer_id=item.product.manufacturer_id,
             manufacturer_name=item.product.manufacturer_name,
             quantity=item.quantity,
+            missing_quantity=item.missing_quantity,
             unit_price=item.product.unit_price.amount,
             currency=item.product.unit_price.currency,
             total=item.total.amount,

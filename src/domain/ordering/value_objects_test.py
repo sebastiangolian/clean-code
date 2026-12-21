@@ -27,6 +27,23 @@ def test_order_item_rejects_invalid_quantity(
         OrderItem(product=make_snapshot(), quantity=quantity)
 
 
+def test_order_item_records_missing_quantity(make_snapshot: SnapshotFactory) -> None:
+    item = OrderItem(product=make_snapshot(), quantity=3)
+
+    assert item.missing_quantity == 0
+    assert item.with_missing_quantity(2).missing_quantity == 2
+
+
+@pytest.mark.parametrize("missing_quantity", [-1, 4])
+def test_order_item_rejects_missing_quantity_outside_ordered(
+    make_snapshot: SnapshotFactory, missing_quantity: int
+) -> None:
+    with pytest.raises(BusinessRuleError, match="missing quantity"):
+        OrderItem(
+            product=make_snapshot(), quantity=3, missing_quantity=missing_quantity
+        )
+
+
 @pytest.mark.parametrize(
     "changes", [{"id": ""}, {"name": " "}, {"manufacturer_name": " acme "}]
 )

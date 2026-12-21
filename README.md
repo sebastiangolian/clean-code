@@ -149,19 +149,18 @@ change to `PricingService`.
 ### Inventory and the stock reservation saga
 
 `inventory` keeps one `StockItem` aggregate per product: stock on hand and the
-quantity reserved for each order; `available` is on hand minus reserved. A
-reservation larger than `available` raises `InsufficientStockError`. Reserving the
-same quantity for the same order again changes nothing, while a different quantity
-for that order is rejected. `InventoryService.reserve()` reserves all of an
-order's products or none: it changes every `StockItem` first and saves them only
-when all reservations succeeded.
+quantity reserved for each order; `available` is on hand minus reserved.
+`StockItem.reserve()` reserves as much of the request as is available and returns
+that quantity, so an order can get part of what it asked for. An order reserves a
+product once: asking again returns the first reservation and changes nothing.
+`InventoryService.reserve()` returns the quantity missing for each product that
+could not be reserved in full.
 
 Ordering and inventory never call each other. `StockReservationSaga` in the
 application layer reacts to ordering's events and sends commands to both sides:
 
 ```text
-OrderSubmitted ──> reserve stock ──┬─ enough stock ──> order stays SUBMITTED
-                                   └─ not enough ───> cancel the order
+OrderSubmitted ──> reserve stock ──> record missing stock on the order
 OrderCancelled ──> release the order's reserved stock
 ```
 
@@ -172,10 +171,14 @@ bus. `create_app()` reads as three steps: `_create_services()`,
 and `_create_http_app()`. A new saga is a new class in `application/sagas/` plus one entry
 in that list.
 
-Cancelling the order is the saga's compensation: there is no transaction across
-both contexts, so a failed step is undone by another command. The saga translates
-order items into inventory's own `StockRequest`s, the same way `OrderService`
-translates catalog products into snapshots.
+The saga keeps whatever it reserved and passes the missing quantities to
+`Order.record_missing_stock()`, which decides what happens next: each `OrderItem`
+gets a `missing_quantity`, which the API returns with every order item, and the
+order stays `submitted` with its agreed price unless nothing at all is in stock;
+then it cancels itself. That cancellation is the saga's compensation: there is no
+transaction across both contexts, so a failed step is undone by another command.
+The saga translates order items into inventory's own `StockRequest`s, the same way
+`OrderService` translates catalog products into snapshots.
 
 The event bus is in-memory and synchronous, so the saga runs inside the request that
 submitted the order. The response of `submit` still shows `submitted`, the state

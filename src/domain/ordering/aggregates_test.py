@@ -211,6 +211,51 @@ def test_restore_rejects_price_inconsistent_with_status(
         Order.restore("order-1", status, items, agreed_price)
 
 
+def test_order_with_part_of_the_stock_missing_stays_submitted(
+    draft: Order, make_snapshot: SnapshotFactory
+) -> None:
+    draft.add_item(make_snapshot("gadget"), 2)
+    submit(draft)
+    draft.pull_events()
+
+    draft.record_missing_stock({"widget": 1, "gadget": 1})
+
+    assert draft.status is OrderStatus.SUBMITTED
+    assert [item.missing_quantity for item in draft.items] == [1, 1]
+    assert draft.pull_events() == ()
+
+
+def test_order_with_all_stock_missing_is_cancelled(draft: Order) -> None:
+    submit(draft)
+    draft.pull_events()
+
+    draft.record_missing_stock({"widget": 1})
+
+    assert draft.status is OrderStatus.CANCELLED
+    assert draft.pull_events() == (OrderCancelled(order_id="order-1"),)
+
+
+def test_missing_stock_can_be_recorded_only_for_submitted_order(draft: Order) -> None:
+    with pytest.raises(InvalidOrderStateError, match="only for a submitted order"):
+        draft.record_missing_stock({"widget": 1})
+
+
+def test_missing_stock_of_unknown_product_changes_nothing(draft: Order) -> None:
+    submit(draft)
+
+    with pytest.raises(OrderItemNotFoundError, match="no item for product 'gadget'"):
+        draft.record_missing_stock({"widget": 1, "gadget": 1})
+
+    assert draft.items[0].missing_quantity == 0
+
+
+def test_restore_rejects_draft_with_missing_stock(draft: Order) -> None:
+    items = [item.with_missing_quantity(1) for item in draft.items]
+
+    with pytest.raises(BusinessRuleError, match="draft order cannot have missing"):
+        Order.restore("order-1", OrderStatus.DRAFT, items)
+
+
 def test_cancelled_empty_draft_can_be_restored() -> None:
     order = Order.restore("order-1", OrderStatus.CANCELLED, ())
 

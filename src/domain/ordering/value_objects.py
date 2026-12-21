@@ -26,9 +26,19 @@ class ProductSnapshot:
 class OrderItem:
     product: ProductSnapshot
     quantity: int = field(validator=positive_quantity)
+    missing_quantity: int = 0
+
+    def __attrs_post_init__(self) -> None:
+        if not 0 <= self.missing_quantity <= self.quantity:
+            raise BusinessRuleError(
+                "missing quantity must be between 0 and the ordered quantity"
+            )
 
     def with_added_quantity(self, quantity: int) -> OrderItem:
         return evolve(self, quantity=self.quantity + quantity)
+
+    def with_missing_quantity(self, quantity: int) -> OrderItem:
+        return evolve(self, missing_quantity=quantity)
 
     @property
     def total(self) -> Money:

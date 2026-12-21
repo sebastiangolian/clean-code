@@ -1,6 +1,6 @@
 import pytest
 
-from domain.inventory import InsufficientStockError, StockItem
+from domain.inventory import StockItem
 from domain.shared import BusinessRuleError
 
 
@@ -31,8 +31,8 @@ def test_restock_rejects_invalid_quantity(stock_item: StockItem, quantity: int) 
 
 
 def test_reservation_lowers_available_stock(stock_item: StockItem) -> None:
-    stock_item.reserve("order-1", 3)
-    stock_item.reserve("order-2", 7)
+    assert stock_item.reserve("order-1", 3) == 3
+    assert stock_item.reserve("order-2", 7) == 7
 
     assert (stock_item.on_hand, stock_item.reserved, stock_item.available) == (
         10,
@@ -42,30 +42,28 @@ def test_reservation_lowers_available_stock(stock_item: StockItem) -> None:
     assert dict(stock_item.reservations) == {"order-1": 3, "order-2": 7}
 
 
-def test_cannot_reserve_more_than_available(stock_item: StockItem) -> None:
+def test_reservation_takes_only_what_is_available(stock_item: StockItem) -> None:
     stock_item.reserve("order-1", 8)
 
-    with pytest.raises(InsufficientStockError, match="only 2 of 'widget' available"):
-        stock_item.reserve("order-2", 3)
+    assert stock_item.reserve("order-2", 3) == 2
+    assert stock_item.reserve("order-3", 1) == 0
+    assert dict(stock_item.reservations) == {"order-1": 8, "order-2": 2}
 
 
-def test_repeated_reservation_of_the_same_quantity_changes_nothing(
-    stock_item: StockItem,
-) -> None:
+def test_repeated_reservation_returns_the_first_one(stock_item: StockItem) -> None:
     stock_item.reserve("order-1", 4)
 
-    stock_item.reserve("order-1", 4)
-
+    assert stock_item.reserve("order-1", 4) == 4
+    assert stock_item.reserve("order-1", 6) == 4
     assert dict(stock_item.reservations) == {"order-1": 4}
 
 
-def test_order_cannot_reserve_a_different_quantity_of_the_same_product(
-    stock_item: StockItem,
+@pytest.mark.parametrize(("order_id", "quantity"), [("", 1), ("order-1", 0)])
+def test_reserve_rejects_invalid_values(
+    stock_item: StockItem, order_id: str, quantity: int
 ) -> None:
-    stock_item.reserve("order-1", 1)
-
-    with pytest.raises(BusinessRuleError, match="already has 1 of 'widget' reserved"):
-        stock_item.reserve("order-1", 2)
+    with pytest.raises(BusinessRuleError):
+        stock_item.reserve(order_id, quantity)
 
 
 def test_release_returns_stock_and_ignores_unknown_orders(

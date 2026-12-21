@@ -113,6 +113,15 @@ def test_lifecycle_changes_are_persisted(service: OrderService) -> None:
     assert service.get("order-1").status is OrderStatus.APPROVED
 
 
+def test_missing_stock_is_persisted(service: OrderService) -> None:
+    service.add_item("order-1", "widget", 2)
+    service.submit("order-1")
+
+    service.record_missing_stock("order-1", {"widget": 1})
+
+    assert service.get("order-1").items[0].missing_quantity == 1
+
+
 def test_cancel_is_persisted(service: OrderService) -> None:
     service.cancel("order-1")
 

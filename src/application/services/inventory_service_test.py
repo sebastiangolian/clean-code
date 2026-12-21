@@ -1,7 +1,7 @@
 import pytest
 
 from application import InventoryService, NotFoundError
-from domain.inventory import InsufficientStockError, StockRequest
+from domain.inventory import StockRequest
 from infrastructure import InMemoryStockItemRepository
 
 
@@ -24,33 +24,23 @@ def test_get_rejects_product_without_stock(service: InventoryService) -> None:
         service.get("missing")
 
 
-def test_reserve_reserves_every_requested_product(service: InventoryService) -> None:
-    service.reserve(
+def test_reserve_reserves_what_is_in_stock_and_reports_what_is_missing(
+    service: InventoryService,
+) -> None:
+    missing = service.reserve(
         "order-1",
         [
             StockRequest(product_id="widget", quantity=2),
-            StockRequest(product_id="gadget", quantity=1),
+            StockRequest(product_id="gadget", quantity=2),
+            StockRequest(product_id="missing", quantity=1),
         ],
     )
 
+    assert missing == {"gadget": 1, "missing": 1}
     assert service.get("widget").reservations == {"order-1": 2}
     assert service.get("gadget").reservations == {"order-1": 1}
-
-
-@pytest.mark.parametrize("short_product_id", ["gadget", "missing"])
-def test_reserve_reserves_nothing_when_one_product_has_not_enough_stock(
-    service: InventoryService, short_product_id: str
-) -> None:
-    with pytest.raises(InsufficientStockError):
-        service.reserve(
-            "order-1",
-            [
-                StockRequest(product_id="widget", quantity=2),
-                StockRequest(product_id=short_product_id, quantity=2),
-            ],
-        )
-
-    assert service.get("widget").reserved == 0
+    with pytest.raises(NotFoundError):
+        service.get("missing")
 
 
 def test_release_frees_reserved_stock_and_skips_unknown_products(

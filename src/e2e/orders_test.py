@@ -77,6 +77,7 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
                 manufacturer_id="acme",
                 manufacturer_name="Acme Ltd.",
                 quantity=2,
+                missing_quantity=0,
                 unit_price=Decimal("40.00"),
                 currency="USD",
                 total=Decimal("80.00"),
@@ -87,6 +88,7 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
                 manufacturer_id="acme",
                 manufacturer_name="Acme Ltd.",
                 quantity=1,
+                missing_quantity=0,
                 unit_price=Decimal("25.00"),
                 currency="USD",
                 total=Decimal("25.00"),
@@ -95,7 +97,7 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
     )
 
 
-def test_order_without_enough_stock_is_cancelled_without_reservations(
+def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
     api: ApiClient,
 ) -> None:
     # Add products to the catalog and put only one widget in stock
@@ -115,9 +117,46 @@ def test_order_without_enough_stock_is_cancelled_without_reservations(
     )
     api.submit_order(order.order_id)
 
-    # Check that the order was cancelled
-    assert api.get_order(order.order_id).status == OrderStatus.CANCELLED
+    # Check that the order stays submitted and shows the missing widget
+    order = api.get_order(order.order_id)
+    assert order.status == OrderStatus.SUBMITTED
+    assert {item.product_id: item.missing_quantity for item in order.items} == {
+        "gadget": 0,
+        "widget": 1,
+    }
 
-    # Check that no stock stayed reserved
-    assert api.get_stock_item("gadget").reserved == 0
-    assert api.get_stock_item("widget").reserved == 0
+    # Check that everything in stock was reserved
+    assert api.get_stock_item("widget") == StockItemResponse(
+        product_id="widget", on_hand=1, reserved=1, available=0
+    )
+    assert api.get_stock_item("gadget").reserved == 1
+
+    # Cancel the order
+    api.cancel_order(order.order_id)
+
+    # Check that the reserved stock is available again
+    assert api.get_stock_item("widget").available == 1
+    assert api.get_stock_item("gadget").available == 5
+
+
+def test_order_for_sold_out_product_is_cancelled(api: ApiClient) -> None:
+    # Add a product and put one in stock
+    api.create_product(WIDGET)
+    api.restock_product("widget", RestockRequest(quantity=1))
+
+    # Buy the last widget
+    first_order = api.create_order(
+        CreateOrderRequest(items=[OrderItemRequest(product_id="widget")])
+    )
+    api.submit_order(first_order.order_id)
+
+    # Order a widget that is sold out
+    second_order = api.create_order(
+        CreateOrderRequest(items=[OrderItemRequest(product_id="widget")])
+    )
+    api.submit_order(second_order.order_id)
+
+    # Check that only the second order was cancelled
+    assert api.get_order(first_order.order_id).status == OrderStatus.SUBMITTED
+    assert api.get_order(second_order.order_id).status == OrderStatus.CANCELLED
+    assert api.get_stock_item("widget").reserved == 1

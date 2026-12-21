@@ -69,20 +69,31 @@ def test_submitted_order_reserves_stock(
     assert inventory.get("widget").reservations == {order.id: 2}
 
 
-@pytest.mark.parametrize(
-    "items",
-    [
-        [RequestedItem("widget", 6)],
-        [RequestedItem("widget", 1), RequestedItem("gadget", 1)],
-    ],
-)
-def test_order_without_enough_stock_is_cancelled(
+def test_order_with_part_of_the_stock_reserves_it_and_records_the_rest_as_missing(
     orders: OrderService,
     inventory: InventoryService,
     published: list[DomainEvent],
-    items: list[RequestedItem],
 ) -> None:
-    order = orders.create(items)
+    order = orders.create([RequestedItem("widget", 6), RequestedItem("gadget", 1)])
+
+    orders.submit(order.id)
+
+    submitted = orders.get(order.id)
+    assert submitted.status is OrderStatus.SUBMITTED
+    assert {item.product.id: item.missing_quantity for item in submitted.items} == {
+        "widget": 1,
+        "gadget": 1,
+    }
+    assert inventory.get("widget").reservations == {order.id: 5}
+    assert [type(event) for event in published] == [OrderSubmitted]
+
+
+def test_order_with_nothing_in_stock_is_cancelled(
+    orders: OrderService,
+    inventory: InventoryService,
+    published: list[DomainEvent],
+) -> None:
+    order = orders.create([RequestedItem("gadget", 1)])
 
     orders.submit(order.id)
 
