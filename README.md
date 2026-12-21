@@ -15,7 +15,9 @@ make         # list all targets
 
 Tests live next to the code they cover, in `*_test.py` files under `src/`.
 End-to-end scenarios live in `src/e2e/`: they call the HTTP API of the app wired
-as in production, with a client that raises on any non-2xx response (`make e2e`).
+as in production through `ApiClient` (`src/e2e/client.py`): one method per
+endpoint, the API's own request and response models, and an error on any non-2xx
+response (`make e2e`).
 
 ## Layers
 
