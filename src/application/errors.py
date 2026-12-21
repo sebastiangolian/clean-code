@@ -1,6 +1,5 @@
-class NotFoundError(Exception):
-    pass
+from domain.shared import ConflictError
 
 
-class AlreadyExistsError(Exception):
+class AlreadyExistsError(ConflictError):
     pass

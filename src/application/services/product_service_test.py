@@ -2,8 +2,9 @@ from collections.abc import Callable
 
 import pytest
 
-from application import AlreadyExistsError, NotFoundError, ProductService
+from application import AlreadyExistsError, ProductService
 from domain.catalog import Product
+from domain.shared import NotFoundError
 from infrastructure import InMemoryProductRepository
 
 

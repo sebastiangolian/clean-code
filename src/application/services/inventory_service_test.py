@@ -1,7 +1,8 @@
 import pytest
 
-from application import InventoryService, NotFoundError
+from application import InventoryService
 from domain.inventory import StockRequest
+from domain.shared import NotFoundError
 from infrastructure import InMemoryStockItemRepository
 
 

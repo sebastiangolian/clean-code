@@ -1,9 +1,9 @@
-from domain.shared import DomainError
+from domain.shared import ConflictError, NotFoundError
 
 
-class InvalidOrderStateError(DomainError):
+class InvalidOrderStateError(ConflictError):
     pass
 
 
-class OrderItemNotFoundError(DomainError):
+class OrderItemNotFoundError(NotFoundError):
     pass

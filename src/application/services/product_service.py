@@ -1,5 +1,6 @@
-from application.errors import AlreadyExistsError, NotFoundError
+from application.errors import AlreadyExistsError
 from domain.catalog import Product, ProductRepository
+from domain.shared import NotFoundError
 
 
 class ProductService:

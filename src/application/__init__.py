@@ -1,7 +1,4 @@
-from application.errors import (
-    AlreadyExistsError,
-    NotFoundError,
-)
+from application.errors import AlreadyExistsError
 from application.ports import EventPublisher, EventSubscriber
 from application.sagas.stock_reservation_saga import StockReservationSaga
 from application.services.inventory_service import InventoryService
@@ -13,7 +10,6 @@ __all__ = [
     "EventPublisher",
     "EventSubscriber",
     "InventoryService",
-    "NotFoundError",
     "OrderService",
     "ProductService",
     "RequestedItem",

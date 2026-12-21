@@ -3,11 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from application import (
-    NotFoundError,
-    OrderService,
-    RequestedItem,
-)
+from application import OrderService, RequestedItem
 from domain.catalog import Product
 from domain.ordering import (
     HasMinimumSubtotal,
@@ -20,7 +16,7 @@ from domain.ordering import (
     PricingService,
     ProductSnapshot,
 )
-from domain.shared import DomainEvent, Money
+from domain.shared import DomainEvent, Money, NotFoundError
 from infrastructure import (
     InMemoryEventBus,
     InMemoryOrderRepository,

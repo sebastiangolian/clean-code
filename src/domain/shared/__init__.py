@@ -3,7 +3,9 @@ from domain.shared.entities import Entity
 from domain.shared.errors import (
     BusinessRuleError,
     ConcurrentChangeError,
+    ConflictError,
     DomainError,
+    NotFoundError,
 )
 from domain.shared.events import DomainEvent
 from domain.shared.specifications import Specification
@@ -13,9 +15,11 @@ __all__ = [
     "AggregateRoot",
     "BusinessRuleError",
     "ConcurrentChangeError",
+    "ConflictError",
     "DomainError",
     "DomainEvent",
     "Entity",
     "Money",
+    "NotFoundError",
     "Specification",
 ]

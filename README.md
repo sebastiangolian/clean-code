@@ -51,7 +51,7 @@ saga).
 | Package | Responsibility |
 | --- | --- |
 | `api` | One package per feature (`products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
-| `application` | `services/` with the `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `NotFoundError`, `AlreadyExistsError`. |
+| `application` | `services/` with the `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `AlreadyExistsError`. |
 | `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's status, items, and agreed price; a product's stock on hand and reservations) and rebuilt with `Order.restore()` and `StockItem.restore()`, as a database adapter would, so a change is persisted only by `save()`. |
 | `domain` | Split into bounded contexts: `catalog` (products), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Value objects, events, specifications, and `Product` are frozen [attrs](https://www.attrs.org) classes; attrs is the only third-party library in the domain, and no web framework is allowed there. |
 
@@ -113,9 +113,10 @@ that table. Each transition
 records a domain event (`OrderSubmitted` with the discounted total, `OrderApproved`,
 `OrderCancelled`); `OrderService` publishes them through `EventPublisher` after
 the order is saved, and a rejected change publishes nothing.
-Domain errors derive from `DomainError`: invalid transitions raise
-`InvalidOrderStateError`, and broken rules such as mixed currencies raise
-`BusinessRuleError`. `Order.restore()` rebuilds a stored order and rejects a
+Errors derive from three categories in `domain.shared`, named after what went
+wrong: `NotFoundError`, `ConflictError`, and `BusinessRuleError`. Invalid
+transitions raise `InvalidOrderStateError`, a `ConflictError`; broken rules such
+as mixed currencies raise `BusinessRuleError`. `Order.restore()` rebuilds a stored order and rejects a
 corrupt record instead of repairing it: mixed currencies, a product listed twice,
 or an agreed price that does not match the status or the items.
 
@@ -256,12 +257,13 @@ Amounts are sent and returned as decimal strings and always have two decimal
 places, such as `"12.50"`; a request amount with more than two is rejected. Application
 and domain errors are returned as `{"detail": "<message>"}`; an invalid request
 body returns FastAPI's standard 422 response, where `detail` is a list of field
-errors:
+errors. `error_handlers.py` maps only the three error categories, so a new error
+needs no change in the API as long as it derives from the right one:
 
 | Status | Cause |
 | --- | --- |
-| `404` | Unknown product, order, or product without stock (`NotFoundError`), or order item (`OrderItemNotFoundError`). |
-| `409` | Duplicate product ID (`AlreadyExistsError`), an operation not allowed in the order's current state (`InvalidOrderStateError`), or stock changed by another request at the same time (`ConcurrentChangeError`). |
-| `422` | Invalid request body, or a broken business rule such as mixed currencies (`BusinessRuleError`). |
+| `404` | `NotFoundError`: unknown product, order, product without stock, or order item (`OrderItemNotFoundError`). |
+| `409` | `ConflictError`: duplicate product ID (`AlreadyExistsError`), an operation not allowed in the order's current state (`InvalidOrderStateError`), or stock changed by another request at the same time (`ConcurrentChangeError`). |
+| `422` | Invalid request body, or `BusinessRuleError`: a broken business rule such as mixed currencies. |
 
 Any other exception is a bug and returns `500` without exposing its message.

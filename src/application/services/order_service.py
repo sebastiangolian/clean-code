@@ -1,7 +1,6 @@
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from application.errors import NotFoundError
 from application.ports import EventPublisher
 from domain.catalog import ProductRepository
 from domain.ordering import (
@@ -11,6 +10,7 @@ from domain.ordering import (
     PriceBreakdown,
     ProductSnapshot,
 )
+from domain.shared import NotFoundError
 
 
 class RequestedItem(NamedTuple):

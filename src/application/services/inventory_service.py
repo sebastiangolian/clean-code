@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
-from application.errors import NotFoundError
 from domain.inventory import StockItem, StockItemRepository, StockRequest
+from domain.shared import NotFoundError
 
 
 class InventoryService:

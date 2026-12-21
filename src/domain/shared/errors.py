@@ -6,5 +6,13 @@ class BusinessRuleError(DomainError):
     pass
 
 
-class ConcurrentChangeError(DomainError):
+class NotFoundError(DomainError):
+    pass
+
+
+class ConflictError(DomainError):
+    pass
+
+
+class ConcurrentChangeError(ConflictError):
     pass
