@@ -61,6 +61,7 @@ name = "Layers depend only inwards"
 type = "layers"
 layers = ["api", "infrastructure", "application", "domain"]
 ignored_imports = [
+    "application.notifications.order_emails_test -> infrastructure",
     "application.sagas.stock_reservation_saga_test -> infrastructure",
     "application.services.customer_service_test -> infrastructure",
     "application.services.inventory_service_test -> infrastructure",

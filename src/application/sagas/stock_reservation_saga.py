@@ -1,11 +1,11 @@
-from application.ports import EventSubscriber
+from application.ports import EventHandler, EventSubscriber
 from application.services.inventory_service import InventoryService
 from application.services.order_service import OrderService
 from domain.inventory import StockRequest
 from domain.ordering import Order, OrderCancelled, OrderStatus, OrderSubmitted
 
 
-class StockReservationSaga:
+class StockReservationSaga(EventHandler):
     def __init__(self, orders: OrderService, inventory: InventoryService) -> None:
         self._orders = orders
         self._inventory = inventory

@@ -1,8 +1,9 @@
 # clean-code
 
 A small Python 3.15 example of Clean Code, SOLID, DDD, and a layered
-architecture: a framework-free domain of manufacturers, products, and orders,
-exposed through a thin FastAPI layer that validates input with Pydantic v2.
+architecture: a framework-free domain of products, customers, orders, and stock,
+exposed through a thin FastAPI layer that validates input with Pydantic v2, with
+a saga that reserves stock and emails that tell customers about their orders.
 
 ## Quick start
 
@@ -17,7 +18,9 @@ Tests live next to the code they cover, in `*_test.py` files under `src/`.
 End-to-end scenarios live in `src/e2e/`: they call the HTTP API of the app wired
 as in production through `ApiClient` (`src/e2e/client.py`): one method per
 endpoint, the API's own request and response models, and an error on any non-2xx
-response (`make e2e`).
+response (`make e2e`). The only difference from production is the email sender:
+the scenarios pass `InMemoryEmailSender` to `create_app()` and check the emails it
+kept.
 
 ## Contributing
 
@@ -55,7 +58,7 @@ Dependencies point inwards only:
 api ──────────────> application ──> domain
 api ──────────────────────────────> domain (maps domain objects to responses)
 api/app.py ───────> infrastructure ─> domain (implements its repository protocols)
-infrastructure ───> application (implements the EventPublisher and EventSubscriber ports)
+infrastructure ───> application (implements the EventPublisher, EventSubscriber, and EmailSender ports)
 ```
 
 `make arch` (and CI) checks these rules with
@@ -74,18 +77,19 @@ infrastructure ───> application (implements the EventPublisher and EventSu
 
 `api/app.py` is the composition root: the only production module that imports
 `infrastructure`, to wire concrete repositories and the event bus into the
-services, and to subscribe the event handlers (logging and the stock reservation
-saga).
+services, and to subscribe the event handlers (logging, the stock reservation
+saga, and the order emails).
 
 | Package | Responsibility |
 | --- | --- |
 | `api` | One package per feature (`customers/`, `products/`, `orders/`, `inventory/`) with `router.py` and `schemas.py` (Pydantic request and response models); `fields.py` holds the shared Pydantic config and field types, `error_handlers.py` maps errors to HTTP codes, and `app.py` wires everything (the composition root). No business rules. |
-| `application` | `services/` with the `CustomerService`, `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, the `RequestedItem` input of `OrderService`, the `EventPublisher` and `EventSubscriber` ports, `AlreadyExistsError`. |
-| `infrastructure` | In-memory repositories and event bus. Orders and stock are stored as plain records (an order's customer, status, items, agreed price, and shipping address; a product's stock on hand, reservations, and version) and rebuilt with `Order.restore()` and `StockItem.restore()`; customers, like products, are immutable and stored as they are, as a database adapter would, so a change is persisted only by `save()`. |
+| `application` | `services/` with the `CustomerService`, `ProductService`, `OrderService`, and `InventoryService` use cases, `sagas/` with the `StockReservationSaga` that connects ordering and inventory, `notifications/` with `OrderEmails`, the `RequestedItem` input of `OrderService`, the `EventPublisher`, `EventSubscriber`, `EventHandler`, and `EmailSender` ports, `AlreadyExistsError`. |
+| `infrastructure` | In-memory repositories and event bus, and two email senders: `LoggingEmailSender`, the default, which only logs, and `InMemoryEmailSender`, which keeps sent messages for tests. Orders and stock are stored as plain records (an order's customer, status, items, agreed price, and shipping address; a product's stock on hand, reservations, and version) and rebuilt with `Order.restore()` and `StockItem.restore()`; customers, like products, are immutable and stored as they are, as a database adapter would, so a change is persisted only by `save()`. |
 | `domain` | Split into bounded contexts: `catalog` (products), `customers` (customers), `ordering` (orders), `inventory` (stock and reservations), and `shared` (the `Entity` and `AggregateRoot` bases, `Money`, `Address`, validation helpers, base errors and events). Each context owns its aggregates, value objects, rules, and repository `Protocol`s, in one module per DDD building block (`aggregates.py` for aggregate roots, `value_objects.py`, `services.py`, `repositories.py`, `events.py`) plus `policies.py` and `specifications.py` for the Policy and Specification patterns, and `errors.py`. Value objects, events, specifications, `Product`, and `Customer` are frozen [attrs](https://www.attrs.org) classes; attrs is the only third-party library in the domain, and no web framework is allowed there. |
 
 `create_app()` wires services to repositories and accepts other implementations of
-each, so storage can change without touching controllers or services. It logs every
+each, and of `EmailSender`, so storage or email delivery can change without touching
+controllers or services. It logs every
 domain event.
 
 ## Domain
@@ -224,12 +228,12 @@ OrderSubmitted ──> reserve stock ──> record missing stock on the order
 OrderCancelled ──> release the order's reserved stock
 ```
 
-The saga declares the events it handles in `subscribe_to(events)`, which takes the
-`EventSubscriber` port, so the application layer does not depend on a concrete event
-bus. `create_app()` reads as three steps: `_create_services()`,
-`_subscribe_event_handlers()`, which lists the sagas and subscribes each of them,
-and `_create_http_app()`. A new saga is a new class in `application/sagas/` plus one entry
-in that list.
+The saga declares the events it handles in `subscribe_to(events)`, the method of
+the `EventHandler` port, which takes the `EventSubscriber` port, so the application
+layer does not depend on a concrete event bus. `create_app()` reads as three steps:
+`_create_services()`, `_subscribe_event_handlers()`, which lists the event handlers
+and subscribes each of them, and `_create_http_app()`. A new saga or notification
+is a new `EventHandler` class plus one entry in that list.
 
 The saga keeps whatever it reserved and passes the missing quantities to
 `Order.record_missing_stock()`, which decides what happens next: each `OrderItem`
@@ -255,6 +259,21 @@ retries a failed handler. If the saga fails with an unexpected error, the reques
 returns 500 and the order stays `submitted` with no reservation. A production system
 would store the events in the same transaction as the order (a transactional outbox)
 and deliver them with retries.
+
+### Order emails
+
+`OrderEmails` in `application/notifications/` sends the customer an email when an
+order is submitted, approved, or cancelled. Sending is a side effect, not a
+business rule, so the domain knows nothing about it: the handler reacts to
+ordering's events, reads the order and the customer through `OrderService` and
+`CustomerService`, and sends an `EmailMessage` through the `EmailSender` port.
+
+The confirmation lists the items, the total, the shipping address, and any
+quantities that are not in stock. `OrderEmails` is subscribed after the saga and
+reads the order's current state: an order the saga cancelled for lack of stock gets
+only the cancellation email, and cancelling a draft sends nothing. A real mail
+server is one more `EmailSender` adapter; the e2e tests pass `InMemoryEmailSender`
+to `create_app()` and check what was sent.
 
 The API never exposes domain models: each feature has its own request and
 response models, so the HTTP contract and the domain can change independently and
@@ -283,9 +302,10 @@ becomes worth adding:
 | --- | --- | --- |
 | `OrderService` translates a catalog `Product` into a `ProductSnapshot` in a private method that reads `ProductRepository`, instead of going through its own catalog port. | Both contexts run in one process, and the translation is a few lines. | The catalog becomes a separate service: ordering then needs a port with an adapter, for example an HTTP client. |
 | `ProductService.create()` takes a `Product` that the API builds from the request, instead of a plain input such as `RequestedItem`. | The request already holds all product data, and creating a product has no logic beyond building it. | Products are created from another entry point too, such as a file import or a message consumer, or creation gains its own rules. |
-| `StockReservationSaga` depends on `OrderService` and `InventoryService` directly, not on interfaces. | Each has one implementation, and tests use the real services with in-memory repositories. | The saga has to work with another implementation, such as a remote inventory service. |
+| `StockReservationSaga` and `OrderEmails` depend on the application services (`OrderService`, `InventoryService`, `CustomerService`) directly, not on interfaces. | Each service has one implementation, and tests use the real services with in-memory repositories. | A handler has to work with another implementation, such as a remote inventory or customer service. |
 | `Product`, `Customer`, and `StockItem` record no domain events, although `AggregateRoot` supports them. | Nothing reacts to product, customer, or stock changes yet. | Another context or a saga needs to react to them, for example to cancel the drafts of a blocked customer. |
 | Unique emails are checked by reading the repository before saving, without a lock or a unique index. | The in-memory repository has no concurrent registrations in practice. | Customers are stored in a database: a unique index on the email then catches two registrations at the same time. |
+| Emails are sent inside the request that changed the order, and a failure in the sender is not caught or retried. | The logging and in-memory senders cannot fail. | Emails go through a real mail server: sending then belongs after the transactional outbox, with retries, so a mail outage cannot fail an order. |
 | The event bus is in memory and synchronous, with no transactional outbox (see the known limitation above). | Orders and events live in the same process memory, so a crash loses both together and they cannot drift apart. | Orders are stored in a database or events go through a message broker. |
 
 ## HTTP API

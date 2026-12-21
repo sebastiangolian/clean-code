@@ -4,11 +4,17 @@ from httpx2 import Response
 
 from api import create_app
 from e2e.client import ApiClient
+from infrastructure import InMemoryEmailSender
 
 
 @pytest.fixture
-def api() -> ApiClient:
-    http = TestClient(create_app())
+def emails() -> InMemoryEmailSender:
+    return InMemoryEmailSender()
+
+
+@pytest.fixture
+def api(emails: InMemoryEmailSender) -> ApiClient:
+    http = TestClient(create_app(email_sender=emails))
     http.event_hooks = {"request": [], "response": [_raise_for_error]}
     return ApiClient(http)
 

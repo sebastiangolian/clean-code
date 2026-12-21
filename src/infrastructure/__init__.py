@@ -1,3 +1,4 @@
+from infrastructure.email_senders import InMemoryEmailSender, LoggingEmailSender
 from infrastructure.event_bus import InMemoryEventBus
 from infrastructure.repositories import (
     InMemoryCustomerRepository,
@@ -8,8 +9,10 @@ from infrastructure.repositories import (
 
 __all__ = [
     "InMemoryCustomerRepository",
+    "InMemoryEmailSender",
     "InMemoryEventBus",
     "InMemoryOrderRepository",
     "InMemoryProductRepository",
     "InMemoryStockItemRepository",
+    "LoggingEmailSender",
 ]

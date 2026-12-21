@@ -11,9 +11,12 @@ from api.orders.router import create_order_router
 from api.products.router import create_product_router
 from application import (
     CustomerService,
+    EmailSender,
+    EventHandler,
     EventPublisher,
     EventSubscriber,
     InventoryService,
+    OrderEmails,
     OrderService,
     ProductService,
     StockReservationSaga,
@@ -34,6 +37,7 @@ from infrastructure import (
     InMemoryOrderRepository,
     InMemoryProductRepository,
     InMemoryStockItemRepository,
+    LoggingEmailSender,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,13 +48,14 @@ def create_app(
     orders: OrderRepository | None = None,
     stock_items: StockItemRepository | None = None,
     customers: CustomerRepository | None = None,
+    email_sender: EmailSender | None = None,
     discounts: Iterable[DiscountRule] = DEFAULT_DISCOUNTS,
 ) -> FastAPI:
     events = InMemoryEventBus()
     services = _create_services(
         products, orders, stock_items, customers, events, discounts
     )
-    _subscribe_event_handlers(events, services)
+    _subscribe_event_handlers(events, services, email_sender or LoggingEmailSender())
     return _create_http_app(services)
 
 
@@ -88,11 +93,16 @@ def _create_services(
     )
 
 
-def _subscribe_event_handlers(events: EventSubscriber, services: _Services) -> None:
+def _subscribe_event_handlers(
+    events: EventSubscriber, services: _Services, email_sender: EmailSender
+) -> None:
     events.subscribe(DomainEvent, _log_event)
-    sagas = [StockReservationSaga(services.orders, services.inventory)]
-    for saga in sagas:
-        saga.subscribe_to(events)
+    handlers: list[EventHandler] = [
+        StockReservationSaga(services.orders, services.inventory),
+        OrderEmails(services.orders, services.customers, email_sender),
+    ]
+    for handler in handlers:
+        handler.subscribe_to(events)
 
 
 def _create_http_app(services: _Services) -> FastAPI:
@@ -106,4 +116,4 @@ def _create_http_app(services: _Services) -> FastAPI:
 
 
 def _log_event(event: DomainEvent) -> None:
-    logger.info("domain event: %r", event)
+    logger.info(f"domain event: {event!r}")

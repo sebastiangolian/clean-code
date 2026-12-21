@@ -13,9 +13,12 @@ from api.orders.schemas import (
 from domain.ordering import OrderStatus
 from e2e.client import ApiClient
 from e2e.data import GADGET, HOME, JAN, NEW_HOME, WIDGET
+from infrastructure import InMemoryEmailSender
 
 
-def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None:
+def test_order_goes_from_draft_with_discount_to_approval(
+    api: ApiClient, emails: InMemoryEmailSender
+) -> None:
     # Register a customer
     customer = api.register_customer(JAN)
 
@@ -104,6 +107,12 @@ def test_order_goes_from_draft_with_discount_to_approval(api: ApiClient) -> None
         shipping_address=HOME,
     )
 
+    # Check the emails sent to the customer
+    assert [(email.to.value, email.subject) for email in emails.sent] == [
+        ("jan@example.com", f"Order {order.order_id} received"),
+        ("jan@example.com", f"Order {order.order_id} approved"),
+    ]
+
 
 def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
     api: ApiClient,
@@ -151,7 +160,9 @@ def test_order_with_part_of_the_stock_reserves_it_and_shows_what_is_missing(
     assert api.get_stock_item("gadget").available == 5
 
 
-def test_order_for_sold_out_product_is_cancelled(api: ApiClient) -> None:
+def test_order_for_sold_out_product_is_cancelled(
+    api: ApiClient, emails: InMemoryEmailSender
+) -> None:
     # Register a customer
     customer = api.register_customer(JAN)
 
@@ -181,6 +192,12 @@ def test_order_for_sold_out_product_is_cancelled(api: ApiClient) -> None:
     assert api.get_order(first_order.order_id).status == OrderStatus.SUBMITTED
     assert api.get_order(second_order.order_id).status == OrderStatus.CANCELLED
     assert api.get_stock_item("widget").reserved == 1
+
+    # Check that the second order got only a cancellation email
+    assert [email.subject for email in emails.sent] == [
+        f"Order {first_order.order_id} received",
+        f"Order {second_order.order_id} cancelled",
+    ]
 
 
 def test_order_keeps_the_shipping_address_it_was_submitted_with(
