@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import NamedTuple
 
 from application.errors import NotFoundError
@@ -45,13 +45,16 @@ class OrderService:
         return order
 
     def add_item(self, order_id: str, product_id: str, quantity: int) -> Order:
-        return self._change(
-            order_id,
-            lambda order: order.add_item(self._snapshot_of(product_id), quantity),
-        )
+        order = self.get(order_id)
+        order.add_item(self._snapshot_of(product_id), quantity)
+        self._save(order)
+        return order
 
     def remove_item(self, order_id: str, product_id: str) -> Order:
-        return self._change(order_id, lambda order: order.remove_item(product_id))
+        order = self.get(order_id)
+        order.remove_item(product_id)
+        self._save(order)
+        return order
 
     def price(self, order: Order) -> PriceBreakdown | None:
         if order.agreed_price is not None:
@@ -61,13 +64,22 @@ class OrderService:
         return self._pricing.price(order)
 
     def submit(self, order_id: str) -> Order:
-        return self._change(order_id, lambda order: order.submit(self._pricing))
+        order = self.get(order_id)
+        order.submit(self._pricing)
+        self._save(order)
+        return order
 
     def approve(self, order_id: str) -> Order:
-        return self._change(order_id, Order.approve)
+        order = self.get(order_id)
+        order.approve()
+        self._save(order)
+        return order
 
     def cancel(self, order_id: str) -> Order:
-        return self._change(order_id, Order.cancel)
+        order = self.get(order_id)
+        order.cancel()
+        self._save(order)
+        return order
 
     def _snapshot_of(self, product_id: str) -> ProductSnapshot:
         product = self._products.get(product_id)
@@ -81,9 +93,6 @@ class OrderService:
             unit_price=product.unit_price,
         )
 
-    def _change(self, order_id: str, change: Callable[[Order], None]) -> Order:
-        order = self.get(order_id)
-        change(order)
+    def _save(self, order: Order) -> None:
         self._orders.save(order)
         self._events.publish(order.pull_events())
-        return order
